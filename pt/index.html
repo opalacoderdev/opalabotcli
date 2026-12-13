@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpalaBot - Bot de IA gratuito e de código aberto para desktop e terminal</title>
+<meta name="description" content="OpalaBot é um bot de IA completo, gratuito e de código aberto: lê e edita arquivos, executa comandos, pesquisa na web, escreve código e documentos e vigia mudanças com monitores em segundo plano. Modelos locais ou sua própria chave de API. Windows e Ubuntu.">
+<meta name="keywords" content="bot de IA, agente de IA, agente de IA open source, assistente de IA local, Ollama, conectores MCP, agente de programação, IA no desktop, IA no terminal, monitores, LaTeX, bot de IA gratuito">
+<meta name="author" content="Gilzamir Gomes">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<meta name="theme-color" content="#5847d6">
+<link rel="canonical" href="https://opalacoderdev.github.io/opalabot/pt/">
+<link rel="alternate" hreflang="en" href="https://opalacoderdev.github.io/opalabot/">
+<link rel="alternate" hreflang="pt-BR" href="https://opalacoderdev.github.io/opalabot/pt/">
+<link rel="alternate" hreflang="x-default" href="https://opalacoderdev.github.io/opalabot/">
+<link rel="icon" type="image/png" href="../favicon.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OpalaBot">
+<meta property="og:title" content="OpalaBot - Bot de IA gratuito e de código aberto para desktop e terminal">
+<meta property="og:description" content="OpalaBot é um bot de IA completo, gratuito e de código aberto: lê e edita arquivos, executa comandos, pesquisa na web, escreve código e documentos e vigia mudanças com monitores em segundo plano. Modelos locais ou sua própria chave de API. Windows e Ubuntu.">
+<meta property="og:url" content="https://opalacoderdev.github.io/opalabot/pt/">
+<meta property="og:image" content="https://opalacoderdev.github.io/opalabot/assets/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OpalaBot Studio layout: editor, live preview, agent chat and terminal">
+<meta property="og:locale" content="pt_BR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="OpalaBot - Bot de IA gratuito e de código aberto para desktop e terminal">
+<meta name="twitter:description" content="OpalaBot é um bot de IA completo, gratuito e de código aberto: lê e edita arquivos, executa comandos, pesquisa na web, escreve código e documentos e vigia mudanças com monitores em segundo plano. Modelos locais ou sua própria chave de API. Windows e Ubuntu.">
+<meta name="twitter:image" content="https://opalacoderdev.github.io/opalabot/assets/og-image.png">
+<script type="application/ld+json">[{"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "OpalaBot", "applicationCategory": "DeveloperApplication", "operatingSystem": "Windows 11, Ubuntu 24.04, Ubuntu 26.04", "description": "OpalaBot é um bot de IA completo, gratuito e de código aberto: lê e edita arquivos, executa comandos, pesquisa na web, escreve código e documentos e vigia mudanças com monitores em segundo plano. Modelos locais ou sua própria chave de API. Windows e Ubuntu.", "url": "https://opalacoderdev.github.io/opalabot/pt/", "image": "https://opalacoderdev.github.io/opalabot/assets/og-image.png", "license": "https://opensource.org/licenses/MIT", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}, "author": {"@type": "Person", "name": "Gilzamir Gomes"}, "codeRepository": "https://github.com/opalacoderdev/opalabot", "inLanguage": "pt-BR"}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "O que é o OpalaBot?", "acceptedAnswer": {"@type": "Answer", "text": "O OpalaBot é um bot de IA gratuito e de código aberto que trabalha dentro dos seus projetos. Tem um workspace desktop e uma interface de linha de comando que usam o mesmo agente."}}, {"@type": "Question", "name": "O OpalaBot é realmente gratuito?", "acceptedAnswer": {"@type": "Answer", "text": "Sim. Tem licença MIT, sem conta, assinatura ou telemetria. Se usar um provedor de modelos pago, você paga diretamente a ele com sua chave de API."}}, {"@type": "Question", "name": "Funciona offline com modelos locais?", "acceptedAnswer": {"@type": "Answer", "text": "Sim. Use modelos locais com Ollama ou configure o provedor de sua preferência."}}, {"@type": "Question", "name": "Quais sistemas são suportados?", "acceptedAnswer": {"@type": "Answer", "text": "Windows 11 e Ubuntu 24.04 e 26.04 em x86_64, além de pacote Debian e instalação por linha de comando com pip ou uv."}}, {"@type": "Question", "name": "O OpalaBot é só para LaTeX?", "acceptedAnswer": {"@type": "Answer", "text": "Não. A compilação LaTeX e a pré-visualização de PDF são uma capacidade entre código, documentos, dados, pesquisa e monitoramento."}}]}]</script>
+<style>
+:root{--bg:#fff;--fg:#1d1b26;--muted:#5d5a6b;--accent:#5847d6;--card:#f5f4fb;--line:#e3e0f2}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1117;--fg:#e6e4f0;--muted:#a09db0;--accent:#8b7cf6;--card:#171a23;--line:#2a2e3b}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6}
+a{color:var(--accent)}main,header,footer{max-width:62rem;margin:0 auto;padding:0 20px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:16px 0}nav img{vertical-align:middle;border-radius:8px}
+.hero{padding:3rem 0 2rem;text-align:center}.hero img.logo{border-radius:24px}h1{font-size:2.6rem;margin:.5rem 0}
+.tag{font-size:1.3rem;font-weight:600}.lead{color:var(--muted);max-width:44rem;margin:1rem auto}
+.btn{display:inline-block;margin:.4rem;padding:.7rem 1.3rem;border-radius:10px;background:var(--accent);color:#fff;text-decoration:none;font-weight:600}
+.btn.alt{background:transparent;color:var(--accent);border:2px solid var(--accent)}
+h2{margin-top:3rem}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:16px}
+article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.2rem}article h3{margin:.2rem 0}article p{color:var(--muted);margin:.3rem 0}
+figure{margin:0}figure img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}figcaption{color:var(--muted);font-size:.9rem;text-align:center;margin-top:.5rem}
+pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;overflow-x:auto}code{font-size:.9em}
+details{border-bottom:1px solid var(--line);padding:.7rem 0}summary{cursor:pointer;font-weight:600}details p{color:var(--muted)}
+footer{color:var(--muted);padding:2rem 20px;border-top:1px solid var(--line);margin-top:3rem;font-size:.9rem}
+</style>
+</head>
+<body>
+<header><nav><span><img src="../assets/icon-192.png" width="32" height="32" alt="OpalaBot logo"> <strong>OpalaBot</strong></span>
+<span><a href="https://opalacoderdev.github.io/opalabot/" hreflang="en" lang="en">English</a></span></nav></header>
+<main>
+<section class="hero">
+<img class="logo" src="../assets/icon-192.png" width="120" height="120" alt="OpalaBot logo">
+<h1>OpalaBot</h1>
+<p class="tag">Um bot de IA completo, gratuito e de código aberto para o seu desktop e terminal.</p>
+<p class="lead">O OpalaBot lê e edita seus arquivos, executa comandos, pesquisa na web, escreve código e documentos e vigia mudanças com monitores em segundo plano. Roda com um modelo local via Ollama ou com o provedor que você escolher, sem conta, sem assinatura e sem telemetria.</p>
+<a class="btn" href="#install">Instalar o OpalaBot</a><a class="btn alt" href="https://github.com/opalacoderdev/opalabot">Ver no GitHub</a>
+</section>
+<section><h2>O que o bot faz</h2><div class="grid"><article><h3>Um agente que faz o trabalho</h3><p>Ferramentas para arquivos, busca em código, shell, web e documentos de escritório, além de skills e agentes auxiliares para tarefas especializadas.</p></article><article><h3>Local e privado</h3><p>Use modelos locais com Ollama ou traga sua própria chave de API de um provedor. Seus projetos ficam nas suas pastas.</p></article><article><h3>Você no controle</h3><p>Escolha o quanto o bot pode fazer sozinho: auto, edit ou plan. Cada turno do agente tem checkpoint, então as mudanças podem ser revisadas e desfeitas.</p></article><article><h3>Monitores em segundo plano</h3><p>Vigie uma página, um arquivo, um comando ou um temporizador e seja avisado, ou acorde um chat. Os monitores continuam rodando com a janela fechada.</p></article><article><h3>Conectores (MCP)</h3><p>Conecte serviços externos por servidores Model Context Protocol, com OAuth, tokens ou comandos locais.</p></article><article><h3>Workspace desktop e CLI</h3><p>Editor, terminal, Git e pré-visualizações em uma janela, ou o mesmo agente no terminal. Word, PowerPoint e LaTeX incluídos.</p></article></div></section>
+<section><h2>Veja funcionando</h2><figure><img src="../assets/workspace-studio.png" width="1440" height="900" loading="lazy" alt="OpalaBot Studio layout: a Markdown file in the editor with live preview, the agent chat and the integrated terminal"><figcaption>O layout Studio: editor e pré-visualização no alto, chat do agente e terminal integrado embaixo.</figcaption></figure></section>
+<section id="install"><h2>Instalação</h2><p>Windows 11 e Ubuntu 24.04 ou 26.04. Não exige permissão de administrador.</p>
+<h3>Ubuntu</h3><pre><code>curl -fsSL https://raw.githubusercontent.com/opalacoderdev/opalabot/main/install.sh | bash</code></pre>
+<h3>Windows (PowerShell)</h3><pre><code>irm https://raw.githubusercontent.com/opalacoderdev/opalabot/main/install.ps1 | iex</code></pre>
+<h3>CLI</h3><pre><code>uv tool install opalabot   # or: pip install opalabot</code></pre>
+<p><a href="https://github.com/opalacoderdev/opalabot/releases/latest">GitHub Releases</a></p></section>
+<section><h2>Perguntas frequentes</h2><details><summary>O que é o OpalaBot?</summary><p>O OpalaBot é um bot de IA gratuito e de código aberto que trabalha dentro dos seus projetos. Tem um workspace desktop e uma interface de linha de comando que usam o mesmo agente.</p></details><details><summary>O OpalaBot é realmente gratuito?</summary><p>Sim. Tem licença MIT, sem conta, assinatura ou telemetria. Se usar um provedor de modelos pago, você paga diretamente a ele com sua chave de API.</p></details><details><summary>Funciona offline com modelos locais?</summary><p>Sim. Use modelos locais com Ollama ou configure o provedor de sua preferência.</p></details><details><summary>Quais sistemas são suportados?</summary><p>Windows 11 e Ubuntu 24.04 e 26.04 em x86_64, além de pacote Debian e instalação por linha de comando com pip ou uv.</p></details><details><summary>O OpalaBot é só para LaTeX?</summary><p>Não. A compilação LaTeX e a pré-visualização de PDF são uma capacidade entre código, documentos, dados, pesquisa e monitoramento.</p></details></section>
+</main>
+<footer><p>Licença MIT. O OpalaBot roda no seu computador; este site não coleta nada.</p><p><a href="https://github.com/opalacoderdev/opalabot">GitHub</a> · <a href="https://github.com/opalacoderdev/opalabot/issues">Reportar problema</a> · <a href="https://github.com/opalacoderdev/opalabot/blob/main/LICENSE">Licença</a> · <a href="../oauth/client-metadata.json">Metadados do cliente OAuth</a></p></footer>
+</body>
+</html>

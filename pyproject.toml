@@ -82,7 +82,7 @@ tray = [
 ]
 
 [project.urls]
-"Homepage" = "https://github.com/opalacoderdev/opalabot"
+"Homepage" = "https://opalacoderdev.github.io/opalabotcli/"
 "Bug Tracker" = "https://github.com/opalacoderdev/opalabot/issues"
 
 [project.scripts]

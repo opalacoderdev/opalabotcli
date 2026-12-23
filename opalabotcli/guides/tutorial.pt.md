@@ -1551,7 +1551,7 @@ toma o nome de um comando do OpalaBot. Para apagar a memória do projeto e todos
 comando é `/clear_project_data`.
 
 **Instalação** — com Python 3.11 ou mais novo,
-`pipx install "git+https://github.com/opalacoderdev/opalabotcli@cli-extraction"` (ou o
+`pipx install "git+https://github.com/opalacoderdev/opalabotcli"` (ou o
 mesmo com `uv tool install`) instala o comando `opalabotcli` num ambiente próprio.
 `opalabotcli --version` confere. A compilação LaTeX usa um `tectonic` encontrado no seu
 `PATH`.

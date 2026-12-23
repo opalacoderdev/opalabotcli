@@ -1495,7 +1495,7 @@ alias can never take the name of an OpalaBot command. To erase the project's mem
 every chat, the command is `/clear_project_data`.
 
 **Installing** — with Python 3.11 or newer,
-`pipx install "git+https://github.com/opalacoderdev/opalabotcli@cli-extraction"` (or the
+`pipx install "git+https://github.com/opalacoderdev/opalabotcli"` (or the
 same with `uv tool install`) installs the `opalabotcli` command in its own environment.
 `opalabotcli --version` checks it. LaTeX compilation uses a `tectonic` found on your
 `PATH`.

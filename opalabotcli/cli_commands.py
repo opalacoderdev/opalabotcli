@@ -1282,6 +1282,45 @@ async def cmd_chat(state: REPLState, args: list[str]) -> str | None:
     return "continue"
 
 
+def main_agent_model(project) -> str:
+    """The model the chat's main agent runs on, resolved as `build_chat_orchestrator` does."""
+    from .config import get_agent_model
+
+    return get_agent_model(
+        "memgpt",
+        get_agent_model("chat_agent", project.active_model or "", purpose="the chat agent"),
+        purpose="the chat agent",
+    )
+
+
+def catalog_entry(model: str) -> dict | None:
+    """The catalog entry behind *model* (a catalog id or a runtime id)."""
+    from .models_store import get_model, get_model_by_runtime_id, resolve_runtime_model_id
+
+    if not model:
+        return None
+    return get_model(model) or get_model_by_runtime_id(resolve_runtime_model_id(model))
+
+
+def chat_effort_levels(project) -> tuple[list[str], bool]:
+    """``(levels the chat's models accept, whether any of them reasons)``.
+
+    The effort reaches every reasoning model of the chat at once -- the main
+    agent's and the workers' -- so a level is offered only when each accepts it.
+    """
+    from .config import get_agent_model
+    from .reasoning_effort import offered_reasoning_efforts
+
+    worker = get_agent_model("worker", project.active_worker_model or project.active_model or "")
+    reasoning = [
+        entry for entry in map(catalog_entry, (main_agent_model(project), worker))
+        if entry and entry.get("supports_thinking")
+    ]
+    return offered_reasoning_efforts(
+        entry.get("supported_reasoning_efforts") for entry in reasoning
+    ), bool(reasoning)
+
+
 @_registry.register("/effort", usage="[default | low | medium | high | xhigh | max]",
                     description="Choose the reasoning effort of this chat",
                     cli_only=True, details="\n".join((
@@ -1299,33 +1338,13 @@ async def cmd_chat(state: REPLState, args: list[str]) -> str | None:
                         "lists none is offered low, medium, high and xhigh.",
                     )))
 async def cmd_effort(state: REPLState, args: list[str]) -> str | None:
-    from .config import get_agent_model
-    from .models_store import get_model, get_model_by_runtime_id, resolve_runtime_model_id
-    from .reasoning_effort import offered_reasoning_efforts
-
     chat_id = state.project.current_chat_id
     requested = " ".join(args).strip().lower()
     if not chat_id:
         T.info(_("cli_no_chats"))
         return "continue"
 
-    # The models and their catalog entries are resolved the way
-    # `build_chat_orchestrator`, `run_skill` and `get_agent_llm_kwargs` resolve them.
-    orchestrator = get_agent_model("memgpt", get_agent_model("chat_agent", state.project.active_model or "", purpose="the chat agent"), purpose="the chat agent")
-    worker = get_agent_model("worker", state.project.active_worker_model or state.project.active_model or "")
-
-    def _entry(model: str) -> dict | None:
-        return get_model(model) or get_model_by_runtime_id(resolve_runtime_model_id(model))
-
-    reasoning_entries = [
-        entry for entry in (_entry(m) for m in (orchestrator, worker) if m)
-        if entry and entry.get("supports_thinking")
-    ]
-    # The effort reaches every reasoning model of the chat at once, so a level is
-    # offered only when each of them accepts it.
-    offered = offered_reasoning_efforts(
-        entry.get("supported_reasoning_efforts") for entry in reasoning_entries
-    )
+    offered, reasons = chat_effort_levels(state.project)
     levels = ", ".join(offered) or "-"
 
     if not requested:
@@ -1354,7 +1373,7 @@ async def cmd_effort(state: REPLState, args: list[str]) -> str | None:
     # Saved either way, but said plainly: on a model that does not reason there
     # is no effort to change, and a setting that silently does nothing reads as
     # a broken one.
-    if stored and (orchestrator or worker) and not reasoning_entries:
+    if stored and main_agent_model(state.project) and not reasons:
         T.warning(_("cli_effort_no_thinking"))
     return "continue"
 

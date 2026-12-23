@@ -21,7 +21,9 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - The rename to `opalabotcli`: data folder `~/.opalabotcli`, `OPALABOTCLI_*` variables,
   its own monitor service ids. `opalabotcli import` brings over OpalaBot's catalog,
   keys and connectors. `opalabotcli --version --json` reports the contract version.
-- `opalabotcli acp`, first version (contract §3.8).
+- `opalabotcli acp` (contract §3.8): sessions, permissions, session MCP servers, config
+  options, commands, usage, plan (the optional `tasks` feature), the session title and
+  the client's `fs/*` methods.
 - Linux quick start installs Ollama for the user, with no `zstd` program and no sudo.
 - The quick-start model holds the `catalog` tools: it can add providers and models.
 - `/profile`, `/num-ctx`, `/thinking`, `/features`, `/temperature`.
@@ -29,25 +31,21 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 
 ## Next, in order
 
-1. **The rest of the ACP profile** (contract §3.5, §3.8 "Not yet"): config options for
-   model, worker model, prompt profile, effort and mode (the GUI cannot pick a model
-   without them), then `available_commands_update`, `plan`, `usage_update`, the
-   session title, the `fs/*` client methods.
-2. **Contract §10 gaps**: MCP server `instructions` (agenticblocks' MCP client ignores
+1. **Contract §10 gaps**: MCP server `instructions` (agenticblocks' MCP client ignores
    them); turn hooks `UserPromptSubmit`, `Stop`, `SessionEnd`; a plugin directory in
    Claude Code's layout; images in the REPL (`@path`, pasting through `win_clipboard`);
    a `/connect` wizard; `keep_awake` during long turns.
-3. **Rewrite the guide for the CLI** (`opalabotcli/guides/tutorial.{en,pt}.md`). Apart
+2. **Rewrite the guide for the CLI** (`opalabotcli/guides/tutorial.{en,pt}.md`). Apart
    from the `command-line` and `cli-models` sections it still describes the desktop
    app's window, Settings dialogs and buttons.
-4. **Local model choice** (contract §13): a first-run list of open-licence models, gated
+3. **Local model choice** (contract §13): a first-run list of open-licence models, gated
    by `scripts/agent_bench`. Candidates: Granite 4.0 1B, Qwen3.5 2B, Gemma 4 E2B,
    against the current `lfm2.5-thinking`, which stays the default until then.
-5. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
+4. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
    `git subtree split --prefix site main -b gh-pages` and a push); decide what to do
    with `bin/tectonic` (57 MB in git); `api_keys.py` and `web_search_config.py` ignore
    `OPALABOTCLI_HOME`; the MCP OAuth client metadata URL is still OpalaBot's.
-6. Then start `opalatex_gui`.
+5. Then start `opalatex_gui`.
 
 ## Working notes
 

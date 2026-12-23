@@ -1,6 +1,6 @@
 # GUI ↔ CLI contract (`opalatex_gui` ↔ agent CLIs)
 
-Status: **draft, nothing implemented** (2026-12-23). Experiment, no commitment:
+Status: **draft; the `opalabotcli acp` side is implemented except as §3.8 says** (2026-12-23). Experiment, no commitment:
 the existing OpalaTex and OpalaBot repositories are not changed by it.
 
 ## 1. Goal and roles
@@ -121,7 +121,7 @@ them works fully.
 | Antigravity CLI | `agy acp` (listed by the official headless docs) | version on the user's Windows machine; permission requests in-session; image prompts; `session/load` |
 | Claude Code | the `claude-agent-acp` adapter (agentclientprotocol organization) | how it is installed and updated; subscription sign-in through it; image prompts |
 
-### 3.8 What `opalabotcli acp` implements (first version, 2026-12-23)
+### 3.8 What `opalabotcli acp` implements (2026-12-23)
 
 `opalabotcli/acp_agent.py`, over the same engine as the REPL (`agent_stdin.handle_run`).
 
@@ -156,10 +156,48 @@ them works fully.
   private ones at start; descriptor 1 then goes to stderr and 0 to the null
   device, so neither a stray print nor a command the agent runs can reach the
   client's stream (`opalabotcli/acp_stdio.py`).
-- **Not yet:** config options (§3.5: model, worker model, profile, effort,
-  mode), `available_commands_update`, `plan`, `usage_update`, the session
-  title, `fs/*` client methods (§3.1: unsaved buffers), terminals, and the MCP
-  servers' `instructions` (§10).
+- **Config options** (`acp_options.py`), returned by `session/new` and
+  `session/load`, accepted in their `configOptions`, and changed with
+  `session/set_config_option`: `model` (category `model`), `worker_model` and
+  `prompt_profile` (`model_config`), `effort` (`thought_level`), `mode`
+  (`mode`). `default` clears a per-chat choice. `prompt_profile` is published
+  only when the model is in the catalog, and `effort` only when a model of the
+  chat reasons. Model, worker model and effort belong to the chat; the mode is
+  the project's; the prompt profile is the model's catalog entry, so it changes
+  for every chat that uses the model. A change applies from the next turn. The
+  mode cannot change while a turn of the project runs (an error says so).
+  Session modes (`session/set_mode`) are not published.
+- **`config_option_update`, `available_commands_update` and
+  `session_info_update`** are sent for every open session when a command, a turn
+  or another session changed what the client was last told. After `session/new`
+  they always follow its response.
+- **Commands.** `available_commands_update` lists the commands, aliases and
+  skills of the project. A prompt that is only `/name arguments` runs the
+  command and answers with its output, without a model; its yes/no questions are
+  `session/request_permission`. A skill is a turn. Commands that open, switch or
+  delete chats and projects (`/clear`, `/load`, `/list`, `/delete`,
+  `/clear_project_data`, `/exit` and their aliases) are not listed and are
+  refused: the client does that with sessions. A command sent with other content
+  is refused.
+- **Usage.** `usage_update` carries the tokens in the main agent's context and
+  the window's size, during the turn and after `session/load`. It is not sent
+  while the window's size is unknown, and carries no cost.
+- **Title.** After its first answered turn a session is titled by the chat's
+  model; the title arrives as `session_info_update`, after the turn's response.
+- **Client files** (`text_files.py`). With `fs.readTextFile` / `fs.writeTextFile`,
+  the file tools (`read_file`, `read_content_pos`, `diff_files`, `write_file`,
+  `edit_file`, `write_content_pos`, `replace_content_range`) use the client for
+  the project's files, except `.opalabotcli/` and `.git/`. A client error is the
+  tool's error; the disk is never read instead. `search_code`, `find_symbol`,
+  `code_outline`, document extraction, commands and the files restored after a
+  compaction still see the **saved** files, and a file that exists only as an
+  unsaved buffer is not found.
+- **Plan.** `plan` carries the agent's task list each time the model updates it
+  with `update_task_list` (whole list, status per step; the priority ACP
+  requires is always `medium`, since the agent sets none). The tool is the
+  `tasks` feature, off by default: `/features +tasks` turns it on for a model.
+  The list is not stored, so `session/load` does not replay it.
+- **Not yet:** terminals, and the MCP servers' `instructions` (§10).
 
 ## 4. Terminal sessions
 

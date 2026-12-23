@@ -1,4 +1,6 @@
 """Tools for the OpalaBot Autonomous Agent (MemGPT pattern + HITL)."""
+import hashlib
+import io
 import os
 import json
 import re
@@ -9,6 +11,7 @@ import time
 from dataclasses import dataclass, field
 from fnmatch import fnmatch
 from pathlib import Path
+from typing import Literal
 
 import contextlib
 import functools
@@ -16,8 +19,10 @@ import asyncio
 import concurrent.futures
 import contextvars
 from agenticblocks.core.function_block import as_tool
+from pydantic import BaseModel, Field
 
 from . import terminal as T
+from .text_files import TextFileError, editor_text, read_by_editor, write_through_editor
 
 # ─── Shared progress state ───────────────────────────────────────────────────
 # The orchestrator reads these to render a live progress panel.
@@ -574,6 +579,31 @@ def _read_text_file(path: str) -> str:
 
     text = data.decode("utf-8", errors="replace")
     return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _current_text(path: str) -> str:
+    """The text of *path* as the user sees it: the editor's, or the file's on disk."""
+    text = editor_text(path)
+    if text is None:
+        return _read_text_file(path)
+    return text.removeprefix("\ufeff").replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _current_lines(path: str) -> list[str]:
+    """The lines of *path* with their own line breaks, for the line-position tools."""
+    text = editor_text(path)
+    if text is not None:
+        return io.StringIO(text, newline="").readlines()
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        return f.readlines()
+
+
+def _store_text(path: str, text: str) -> None:
+    """Write *text* to *path* as it is, through the editor when one holds the file."""
+    if write_through_editor(path, text):
+        return
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write(text)
 
 
 def _decode_escape_sequences(s: str) -> str:
@@ -1208,10 +1238,10 @@ def read_file(path: str) -> str:
         )
 
     try:
-        text = _read_text_file(resolved)
+        text = _current_text(resolved)
     except Exception as e:
         raise ValueError(f"Error reading {_preview(resolved)}: {e}")
-    _note_file_seen(resolved)
+    _note_file_seen(resolved, text)
     return _number_lines(text) if _edit_assist_active() else text
 
 @opalabot_tool(name="analyze_image", is_safe=True, description="Analyzes an image file using computer vision and returns a text description. Use this when the user asks you to look at a chart, UI mockup, or any image file.")
@@ -1488,15 +1518,14 @@ def write_file(path: str, content: str) -> str:
 
     try:
         before = _text_before_write(resolved)
-        with open(resolved, "w", encoding="utf-8", newline="") as f:
-            f.write(content)
+        _store_text(resolved, content)
         try:
             from .code_index import CODE_INDEX
             CODE_INDEX.rebuild_file(resolved)
         except Exception:
             pass
 
-        _note_file_seen(resolved)
+        _note_file_seen(resolved, content)
         return f"Successfully wrote to {_preview(resolved)}." + _syntax_note(resolved, before)
     except Exception as e:
         raise ValueError(f"Error writing {_preview(resolved)}: {e}")
@@ -2209,7 +2238,7 @@ def search_code(
                 if pattern.search(line):
                     if not match_index or matches_seen_file != candidate:
                         # Its line numbers are about to reach the model.
-                        _note_file_seen(str(candidate))
+                        _note_file_seen(str(candidate), text)
                         matches_seen_file = candidate
                     match_index += 1
                     if match_index <= offset:
@@ -2400,8 +2429,7 @@ def write_content_pos(path: str, content: str, pos: int) -> str:
 
     _refuse_if_changed_since_seen(resolved)
     try:
-        with open(resolved, "r", encoding="utf-8", newline="") as f:
-            lines = f.readlines()
+        lines = _current_lines(resolved)
 
         idx = max(0, min(pos - 1, len(lines)))
         
@@ -2411,15 +2439,14 @@ def write_content_pos(path: str, content: str, pos: int) -> str:
         before = "".join(lines)
         lines.insert(idx, content)
         
-        with open(resolved, "w", encoding="utf-8", newline="") as f:
-            f.writelines(lines)
+        _store_text(resolved, "".join(lines))
         try:
             from .code_index import CODE_INDEX
             CODE_INDEX.rebuild_file(resolved)
         except Exception:
             pass
             
-        _note_file_seen(resolved)
+        _note_file_seen(resolved, "".join(lines))
         return f"Successfully inserted content at line {pos} in {_preview(resolved)}." + _syntax_note(resolved, before)
     except Exception as e:
         raise ValueError(f"Error writing to {_preview(resolved)}: {e}")
@@ -2468,8 +2495,7 @@ def replace_content_range(path: str, start_pos: int, end_pos: int, content: str)
     _refuse_if_changed_since_seen(resolved)
 
     try:
-        with open(resolved, "r", encoding="utf-8", newline="") as f:
-            lines = f.readlines()
+        lines = _current_lines(resolved)
 
         if start_pos > len(lines):
             raise ValueError(f"Error: start_pos {start_pos} is beyond the end of the file (total lines: {len(lines)}).")
@@ -2489,15 +2515,14 @@ def replace_content_range(path: str, start_pos: int, end_pos: int, content: str)
         region_at = len("".join(lines[:start_idx]))
         region_len = len("".join(replacement_lines))
 
-        with open(resolved, "w", encoding="utf-8", newline="") as f:
-            f.writelines(lines)
+        _store_text(resolved, "".join(lines))
         try:
             from .code_index import CODE_INDEX
             CODE_INDEX.rebuild_file(resolved)
         except Exception:
             pass
 
-        _note_file_seen(resolved)
+        _note_file_seen(resolved, updated)
         # The lines after the range are part of the region shown: a range that
         # ended inside a paragraph leaves the rest of it there, and seeing it
         # now is the only chance to notice.
@@ -2517,11 +2542,21 @@ def replace_content_range(path: str, start_pos: int, end_pos: int, content: str)
 # in the editor, a command, a sync -- because the lines the model is about to
 # replace may no longer be the ones it read. A file never seen is not checked,
 # and edit_file needs no check: its passage is matched by text.
-_SEEN_FILES: dict[str, tuple[int, int]] = {}
+# A file read through the editor is recorded by its text instead: unsaved typing
+# does not touch the file on disk.
+_SEEN_FILES: dict[str, tuple] = {}
 _SEEN_FILES_LOCK = threading.Lock()
 
 
-def _file_stamp(path: str) -> tuple[int, int] | None:
+def _file_stamp(path: str, text: str | None = None) -> tuple | None:
+    """What identifies the current state of *path*; *text* is what was just read or written."""
+    if read_by_editor(path):
+        try:
+            seen = _current_text(path) if text is None else text.removeprefix("\ufeff")
+        except TextFileError:
+            return ("editor", "unreadable")
+        normalized = seen.replace("\r\n", "\n").replace("\r", "\n")
+        return ("editor", hashlib.sha256(normalized.encode("utf-8", "surrogatepass")).hexdigest())
     try:
         st = os.stat(path)
     except OSError:
@@ -2529,8 +2564,9 @@ def _file_stamp(path: str) -> tuple[int, int] | None:
     return st.st_mtime_ns, st.st_size
 
 
-def _note_file_seen(path: str) -> None:
-    stamp = _file_stamp(path)
+def _note_file_seen(path: str, text: str | None = None) -> None:
+    """Record *path* as seen; pass the *text* the model was shown when it is at hand."""
+    stamp = _file_stamp(path, text)
     if stamp is None:
         return
     with _SEEN_FILES_LOCK:
@@ -2663,7 +2699,7 @@ def _text_before_write(path: str) -> str | None:
     if not os.path.isfile(path):
         return None
     try:
-        return _read_text_file(path)
+        return _current_text(path)
     except OSError:
         return None
 
@@ -2685,7 +2721,7 @@ def _latex_accent_note(path: str, before: str | None) -> str:
     if Path(path).suffix.lower() not in (".tex", ".sty", ".cls", ".bib"):
         return ""
     try:
-        after = _read_text_file(path)
+        after = _current_text(path)
     except Exception:
         return ""
     found = list(_LATEX_ACCENT_RE.finditer(after))
@@ -2729,7 +2765,7 @@ def _parse_note(path: str, before: str | None) -> str:
     if before is None and not without_baseline:
         return ""
     try:
-        after_problem = check(_read_text_file(path), suffix)
+        after_problem = check(_current_text(path), suffix)
         if not after_problem:
             return ""
         if before is not None and check(before.replace("\r\n", "\n"), suffix):
@@ -3132,6 +3168,15 @@ def edit_file(path: str, old_string: str, new_string: str, replace_all: bool = F
         text, encoding, bom = _decode_for_edit(data)
     except (ValueError, UnicodeDecodeError) as e:
         raise ValueError(f"Error: cannot edit {_preview(resolved)}: {e}.")
+    # The editor's text is the one to edit; the file on disk still says how it
+    # is encoded, for the case where the write goes to the disk.
+    try:
+        held = editor_text(resolved)
+    except TextFileError as e:
+        raise ValueError(f"Error: cannot edit {_preview(resolved)}: {e}. Nothing was written.")
+    held_bom = "\ufeff" if held is not None and held.startswith("\ufeff") else ""
+    if held is not None:
+        text = held.removeprefix("\ufeff")
 
     # The read tools show CRLF files with LF line breaks, so the passage the
     # model copies has LF. In a CRLF file it is matched, and written, with the
@@ -3198,16 +3243,20 @@ def edit_file(path: str, old_string: str, new_string: str, replace_all: bool = F
         updated = text.replace(old, new) if replace_all else text[:first_at] + new + text[first_at + len(old):]
         snippet = _edit_snippet(updated, first_at, len(new))
     try:
-        encoded = bom + updated.encode(encoding)
-    except UnicodeEncodeError as e:
-        raise ValueError(
-            f"Error: {_preview(resolved)} is encoded in {encoding}, which cannot hold "
-            f"{e.object[e.start:e.end]!r} from new_string. Use characters that encoding supports."
-        )
-
-    with open(resolved, "wb") as f:
-        f.write(encoded)
-    _note_file_seen(resolved)
+        through_editor = write_through_editor(resolved, held_bom + updated)
+    except TextFileError as e:
+        raise ValueError(f"Error: cannot write {_preview(resolved)}: {e}.")
+    if not through_editor:
+        try:
+            encoded = bom + updated.encode(encoding)
+        except UnicodeEncodeError as e:
+            raise ValueError(
+                f"Error: {_preview(resolved)} is encoded in {encoding}, which cannot hold "
+                f"{e.object[e.start:e.end]!r} from new_string. Use characters that encoding supports."
+            )
+        with open(resolved, "wb") as f:
+            f.write(encoded)
+    _note_file_seen(resolved, updated)
     try:
         from .code_index import CODE_INDEX
         CODE_INDEX.rebuild_file(resolved)
@@ -3263,8 +3312,9 @@ def read_content_pos(path: str, start_pos: int, end_pos: int) -> str:
         raise ValueError("end_pos must be greater than or equal to start_pos.")
 
     try:
-        lines = _read_text_file(resolved).splitlines(keepends=True)
-        _note_file_seen(resolved)
+        text = _current_text(resolved)
+        lines = text.splitlines(keepends=True)
+        _note_file_seen(resolved, text)
         total_lines = len(lines)
 
         start_idx = start_pos - 1
@@ -3373,7 +3423,7 @@ def _diff_side(label: str, path: str, start: int, end: int) -> tuple[str, list[s
             "diff_files compares text files and PDF/DOCX/PPTX/XLSX documents."
         )
     else:
-        text = _read_text_file(resolved)
+        text = _current_text(resolved)
 
     lines = text.splitlines()
     total = len(lines)
@@ -3661,7 +3711,8 @@ def code_outline(path: str = ".") -> str:
         if Path(resolved).suffix.lower() not in _INDEXED_EXTS:
             return f"No outline for {rel}: its file type is not indexed. Indexed: {_INDEXED_LANGUAGES}."
         symbols = index.symbols_in_file(rel)
-        _note_file_seen(resolved)
+        # The outline's line numbers are the saved file's.
+        _note_file_seen(resolved, _read_text_file(resolved))
         if not symbols:
             return f"{rel}: no definitions found."
         width = len(str(symbols[-1].line))
@@ -3788,6 +3839,37 @@ def get_subagent_tools(vision: bool = False):
     if vision:
         tools.append(analyze_image)
     return tools
+
+
+# ─── Task list ───────────────────────────────────────────────────────────────
+
+class TaskItem(BaseModel):
+    """One step of the main agent's task list."""
+
+    content: str = Field(description="The step, in a few words, in the user's language")
+    status: Literal["pending", "in_progress", "completed"]
+
+
+@opalabot_tool(
+    name="update_task_list",
+    is_safe=True,
+    description=(
+        "Show the user the steps of the current task and how far each one is. Send the whole list "
+        "every time: it replaces the previous one. Use it for work of three or more steps, not for "
+        "a question or a small change. Mark a step in_progress when you start it and completed only "
+        "when it is really done. It only shows progress: it asks for no approval and does no work."
+    ),
+)
+def update_task_list(tasks: list[TaskItem]) -> str:
+    items = [{"content": str(task["content"]).strip(), "status": task["status"]} for task in tasks]
+    if not all(item["content"] for item in items):
+        raise ValueError("Error: every task needs a non-empty content. The list was not changed.")
+    AGENT_PROGRESS.update("update_task_list", f"{len(items)} tasks")
+    from .agent_stdin import print_event
+
+    print_event("task_list", {"tasks": items})
+    done = sum(item["status"] == "completed" for item in items)
+    return f"Task list updated: {done} of {len(items)} completed."
 
 
 # ─── Achievements Memory ─────────────────────────────────────────────────────

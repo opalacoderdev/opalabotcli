@@ -440,6 +440,12 @@ PROMPT_FEATURES: tuple[PromptFeature, ...] = (
         tokens=2300, detailed_tokens=2400,
     ),
     PromptFeature("ask", ("ask_question",), tokens=500, detailed_tokens=1050),
+    PromptFeature(
+        "tasks", ("update_task_list",),
+        "- For work of three or more steps, list them with `update_task_list` and update it as "
+        "each one starts and ends, in the same response as the work itself.",
+        tokens=350, detailed_tokens=400,
+    ),
 )
 
 FEATURE_IDS: tuple[str, ...] = tuple(feature.id for feature in PROMPT_FEATURES)
@@ -510,6 +516,7 @@ FEATURE_OFFERS: dict[str, str] = {
     "connector_setup": "register, connect, edit and remove MCP connectors",
     "catalog": "add providers and models and choose which model runs",
     "ask": "ask the user a question and wait for the answer",
+    "tasks": "show the steps of a task and their progress",
 }
 
 

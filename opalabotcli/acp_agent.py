@@ -24,12 +24,22 @@ contract with the GUI is docs/specs/gui_cli_contract.md §3.
   once with the reason (`agent_stdin.InputUnavailable`) instead of waiting.
 * **Event stream.** The engine's events become ``session/update``
   notifications (`AcpEventTranslator`).
+* **Config options** (`acp_options`): model, worker model, prompt profile,
+  effort and mode. What changes them otherwise (a command, a turn, another
+  session) is published as ``config_option_update``.
+* **Slash commands.** A prompt that is one line starting with ``/name`` runs
+  the command as the REPL does and answers with its output, without a model;
+  a skill's ``/name`` is a turn. Commands that open, switch or delete chats and
+  projects are the client's own business and are refused (`_CLIENT_COMMANDS`).
+* **Files.** With the client's ``fs`` capabilities, the file tools read and
+  write the project's text files through it (`AcpTextFiles`).
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
+import concurrent.futures
 import logging
 import mimetypes
 import os
@@ -45,11 +55,23 @@ from acp import schema
 
 from . import __version__
 from .i18n import _
+from .text_files import TextFileError
 
 _log = logging.getLogger(__name__)
 
 #: How much of a tool's result is shown in the tool call's content.
 TOOL_RESULT_PREVIEW_CHARS = 2000
+
+#: How long the client may take to read or write one file for a tool.
+CLIENT_FILE_TIMEOUT = 30.0
+
+#: Commands that act on which chat or project is open: here the client decides that.
+_CLIENT_COMMANDS = frozenset({
+    "/exit", "/list", "/load", "/delete", "/clear", "/clear_project_data",
+})
+
+#: A prompt that calls a command or a skill. A path (``/home/me``) is not one.
+_COMMAND_LINE = re.compile(r"^/[A-Za-z][\w:.-]*(\s|$)")
 
 _TOOL_KINDS = (
     (re.compile(r"^(read_file|read_files|list_files|list_dir|get_file|view_file|read_)"), "read"),
@@ -83,12 +105,20 @@ def _text(text: str) -> schema.TextContentBlock:
     return schema.TextContentBlock(type="text", text=text)
 
 
+def _usage_update(used: int, size: int) -> schema.UsageUpdate:
+    return schema.UsageUpdate(session_update="usage_update", used=used, size=size)
+
+
 @dataclass
 class AcpSession:
     session_id: str
     project_name: str
     project_path: str
     connectors: list = field(default_factory=list)
+    # What the client was last told, so only changes are published.
+    options: list | None = None
+    commands: list | None = None
+    title: str = ""
 
 
 class AcpEventTranslator:
@@ -105,6 +135,7 @@ class AcpEventTranslator:
         self._pending: list[asyncio.Future] = []
         self.streamed_text = ""
         self.errors: list[str] = []
+        self._usage: tuple[int, int] | None = None
 
     def _emit(self, update) -> None:
         self._pending.append(asyncio.ensure_future(self._send(update), loop=self._loop))
@@ -123,7 +154,7 @@ class AcpEventTranslator:
             # Translation must never take the turn down with it.
             _log.exception("Could not translate event %r", payload.get("event"))
 
-    def _message(self, text: str) -> None:
+    def message(self, text: str) -> None:
         if text:
             self._emit(schema.AgentMessageChunk(session_update="agent_message_chunk", content=_text(text)))
 
@@ -138,11 +169,11 @@ class AcpEventTranslator:
             if not self.streamed_text:
                 text = text.lstrip("\n")
             self.streamed_text += text
-            self._message(text)
+            self.message(text)
         elif event == "stream_retract":
             # ACP cannot take back text already sent; say what it was instead.
             if str(payload.get("content") or ""):
-                self._message(f"\n\n_{_('cli_retracted_reasoning')}_\n\n")
+                self.message(f"\n\n_{_('cli_retracted_reasoning')}_\n\n")
         elif event in ("thought", "reflection"):
             if not payload.get("auxiliary"):
                 self._thought(str(payload.get("content") or ""))
@@ -155,14 +186,29 @@ class AcpEventTranslator:
         elif event == "warning":
             message = str(payload.get("message") or "").strip()
             if message:
-                self._message(f"\n\n> ⚠ {message}\n\n")
+                self.message(f"\n\n> ⚠ {message}\n\n")
         elif event == "error":
             message = str(payload.get("message") or "").strip()
             if message:
                 self.errors.append(message)
-                self._message(f"\n\n> **Error:** {message}\n\n")
+                self.message(f"\n\n> **Error:** {message}\n\n")
         elif event == "info":
             self._thought(str(payload.get("message") or ""))
+        elif event == "token_usage":
+            self._token_usage(payload)
+        elif event == "task_list":
+            # ACP requires a priority and the agent sets none, so all are equal.
+            self._emit(schema.AgentPlanUpdate(session_update="plan", entries=[
+                schema.PlanEntry(content=task["content"], status=task["status"], priority="medium")
+                for task in payload.get("tasks") or []
+            ]))
+
+    def _token_usage(self, payload: dict) -> None:
+        """How full the chat's window is. ACP needs its size: without it nothing is sent."""
+        usage = (int(payload.get("prompt_tokens") or 0), int(payload.get("context_window") or 0))
+        if all(usage) and usage != self._usage:
+            self._usage = usage
+            self._emit(_usage_update(*usage))
 
     def _tool_call(self, payload: dict) -> None:
         name = str(payload.get("tool") or "?")
@@ -200,25 +246,38 @@ class AcpEventTranslator:
 
     def _agent_response(self, payload: dict) -> None:
         """The final answer: only what the stream did not already show (one text channel)."""
-        response = str(payload.get("response") or "").strip()
-        if not response:
-            return
-        streamed = self.streamed_text.strip()
-        # Compared with the stream as sent (only leading space dropped), so the
-        # remainder does not repeat a space the stream already ended with.
-        sent = self.streamed_text.lstrip()
-        base = sent if response.startswith(sent) else streamed
-        if streamed and response.startswith(base):
-            remainder = response[len(base):]
-            if remainder.strip():
-                self.streamed_text += remainder
-                self._message(remainder)
-            return
-        if streamed == response:
-            return
-        prefix = "\n\n" if streamed else ""
-        self.streamed_text += prefix + response
-        self._message(prefix + response)
+        response = unfold_progress(str(payload.get("response") or "")).strip()
+        remainder = _text_after(response, self.streamed_text)
+        if remainder is None:
+            # Not what was streamed (a correction rewrote it): the whole answer.
+            remainder = "\n\n" + response
+        if remainder.strip():
+            self.streamed_text += remainder
+            self.message(remainder)
+
+
+def _text_after(text: str, start: str) -> str | None:
+    """What *text* says after *start*, None when it does not begin with it.
+
+    Compared without white space: the engine joins the parts of an answer with
+    blank lines that the stream did not carry.
+    """
+    wanted = "".join(start.split())
+    if not "".join(text.split()).startswith(wanted):
+        return None
+    left, position = len(wanted), 0
+    while left:
+        left -= not text[position].isspace()
+        position += 1
+    rest = text[position:]
+    return rest.lstrip() if start[-1:].isspace() else rest
+
+
+def unfold_progress(text: str) -> str:
+    """*text* with the desktop chat's collapsed progress block as plain text."""
+    from .agent_stdin import PROGRESS_FENCE_LANG
+
+    return re.sub(rf"\A\s*```{PROGRESS_FENCE_LANG}\n(.*?)\n```", r"\1", text, count=1, flags=re.DOTALL)
 
 
 # ─── Prompt content ──────────────────────────────────────────────────────────
@@ -290,6 +349,38 @@ def history_text(content: Any) -> str:
     return ""
 
 
+# ─── Commands and titles ─────────────────────────────────────────────────────
+
+def available_commands(project_path: str) -> list:
+    """The commands, aliases and skills a session can run with ``/name``."""
+    from .agent_stdin import list_slash_commands
+    from .cli_commands import _registry
+
+    commands = []
+    for command in list_slash_commands(project_path):
+        name = command["name"]
+        if command["kind"] == "alias":
+            try:
+                entry = _registry.entry(_registry.expand(name).split(maxsplit=1)[0])
+            except ValueError:  # a user's alias that names itself
+                continue
+            target = entry["name"] if entry else ""
+        else:
+            target = name
+        if command["kind"] != "skill" and target in _CLIENT_COMMANDS:
+            continue
+        hint = command["usage"].strip()
+        commands.append(schema.AvailableCommand(
+            name=name.lstrip("/"), description=command["description"] or name,
+            input=schema.AvailableCommandInput(schema.UnstructuredCommandInput(hint=hint)) if hint else None,
+        ))
+    return commands
+
+
+def _chat_title(project, chat_id: str) -> str:
+    return next((str(chat.get("name") or "") for chat in project.chats if chat.get("id") == chat_id), "")
+
+
 # ─── Session MCP servers ─────────────────────────────────────────────────────
 
 def _connector_id(name: str, taken: set[str]) -> str:
@@ -333,6 +424,60 @@ def session_connectors(servers: list | None, taken: set[str]) -> list:
     return connectors
 
 
+# ─── Files through the client ────────────────────────────────────────────────
+
+class AcpTextFiles:
+    """The project's text files, read and written by the client (`text_files`).
+
+    Only what the client offered (``fs.readTextFile``, ``fs.writeTextFile``) and
+    only files of the project: an editor answers for its workspace, not for the
+    agent's own folder or the rest of the disk. The tools call this from their
+    worker threads while the connection lives on *loop*.
+    """
+
+    def __init__(self, conn, session: AcpSession, capabilities, loop: asyncio.AbstractEventLoop) -> None:
+        files = getattr(capabilities, "fs", None)
+        self._can_read = bool(getattr(files, "read_text_file", False))
+        self._can_write = bool(getattr(files, "write_text_file", False))
+        self._conn = conn
+        self._session = session
+        self._loop = loop
+        self._root = os.path.abspath(session.project_path)
+
+    def _in_project(self, path: str) -> bool:
+        relative = os.path.relpath(os.path.abspath(path), self._root) if _same_drive(path, self._root) else ".."
+        return relative.split(os.sep)[0] not in ("..", ".opalabotcli", ".git")
+
+    def reads(self, path: str) -> bool:
+        return self._can_read and self._in_project(path)
+
+    def writes(self, path: str) -> bool:
+        return self._can_write and self._in_project(path)
+
+    def read(self, path: str) -> str:
+        return self._call("read", path, self._conn.read_text_file(
+            session_id=self._session.session_id, path=os.path.abspath(path))).content
+
+    def write(self, path: str, text: str) -> None:
+        self._call("write", path, self._conn.write_text_file(
+            session_id=self._session.session_id, path=os.path.abspath(path), content=text))
+
+    def _call(self, what: str, path: str, request):
+        future = asyncio.run_coroutine_threadsafe(request, self._loop)
+        name = os.path.basename(path)
+        try:
+            return future.result(CLIENT_FILE_TIMEOUT)
+        except concurrent.futures.TimeoutError as exc:
+            future.cancel()
+            raise TextFileError(f"the editor did not {what} {name} within {CLIENT_FILE_TIMEOUT:.0f} s") from exc
+        except Exception as exc:
+            raise TextFileError(f"the editor could not {what} {name}: {exc}") from exc
+
+
+def _same_drive(path: str, root: str) -> bool:
+    return os.path.splitdrive(os.path.abspath(path))[0].lower() == os.path.splitdrive(root)[0].lower()
+
+
 # ─── The agent ───────────────────────────────────────────────────────────────
 
 class OpalabotAcpAgent:
@@ -346,6 +491,7 @@ class OpalabotAcpAgent:
         self._sessions: dict[str, AcpSession] = {}
         self._running: tuple[str, asyncio.Task] | None = None
         self._client_capabilities = None
+        self._background: set[asyncio.Task] = set()
 
     def on_connect(self, conn) -> None:
         self._conn = conn
@@ -434,26 +580,141 @@ class OpalabotAcpAgent:
             taken.update(connector.id for connector in session.connectors)
         return taken
 
-    async def new_session(self, cwd: str, mcp_servers=None, **_kwargs):
+    # ── what the client is told about a session ─────────────────────────────
+
+    def _spawn(self, coroutine) -> None:
+        task = asyncio.ensure_future(coroutine)
+        self._background.add(task)
+        task.add_done_callback(self._background.discard)
+
+    def _publish_after_response(self) -> None:
+        """Publish once the request being handled has its response sent.
+
+        A client learns a new session's id from that response, and the SDK sends
+        it when the handler's task ends; it waits for that task first, so it is
+        ahead of this one.
+        """
+        handler = asyncio.current_task()
+
+        async def publish() -> None:
+            await asyncio.wait({handler})
+            await self._publish_changes()
+
+        self._spawn(publish())
+
+    async def _publish_changes(self) -> None:
+        """Tell the client what changed in every open session since it was last told."""
+        from .acp_options import build_options
+
+        store = self._store()
+        for session in list(self._sessions.values()):
+            try:
+                project = store.load(session.project_name, chat_id=session.session_id)
+                if project is None or not store.has_chat(session.project_name, session.session_id):
+                    continue
+                updates = []
+                options = build_options(project)
+                if options != session.options:
+                    session.options = options
+                    updates.append(schema.ConfigOptionUpdate(
+                        session_update="config_option_update", config_options=options))
+                commands = available_commands(session.project_path)
+                if commands != session.commands:
+                    session.commands = commands
+                    updates.append(schema.AvailableCommandsUpdate(
+                        session_update="available_commands_update", available_commands=commands))
+                title = _chat_title(project, session.session_id)
+                if title != session.title:
+                    session.title = title
+                    updates.append(schema.SessionInfoUpdate(session_update="session_info_update", title=title))
+                for update in updates:
+                    await self._conn.session_update(session_id=session.session_id, update=update)
+            except Exception as exc:
+                _log.warning("Could not publish the changes of session %s: %s", session.session_id, exc)
+
+    async def _title_session(self, session: AcpSession) -> None:
+        """Name a chat after its first answered message, as the REPL does."""
+        from .chat_title import auto_title_chat
+        from .config import collect_model_notices
+
+        store = self._store()
+        if not store.is_auto_title_pending(session.project_name, session.session_id):
+            return
+        try:
+            with collect_model_notices() as notices:
+                result = await auto_title_chat(store, session.project_name, session.session_id)
+            for notice in notices:
+                _log.warning("%s", notice)
+        except Exception as exc:
+            _log.warning("The session could not be titled: %s", exc)
+            return
+        if result.get("renamed"):
+            await self._publish_changes()
+
+    async def set_config_option(self, config_id: str, session_id: str, value, **_kwargs):
+        session = self._sessions.get(session_id)
+        if session is None:
+            raise _error("invalid_params", f"Unknown session '{session_id}'. Open it with session/new or session/load.")
+        self._apply_option(session, config_id, value)
+        # Other sessions of the project, or of the model, may show the same setting.
+        self._publish_after_response()
+        return schema.SetSessionConfigOptionResponse(config_options=session.options)
+
+    def _apply_option(self, session: AcpSession, option_id: str, value) -> None:
+        from .acp_options import build_options, set_option
+
+        store = self._store()
+        project = store.load(session.project_name, chat_id=session.session_id)
+        if project is None:
+            raise _error("invalid_params", f"The project of session '{session.session_id}' is gone.")
+        running = self._sessions.get(self._running[0]) if self._running else None
+        if option_id == "mode" and running is not None and running.project_name == session.project_name:
+            # The turn restores the project's mode when it ends, as in the REPL.
+            raise _error("invalid_request", "The mode changes between turns: wait for the running turn, or cancel it.")
+        try:
+            set_option(store, project, option_id, value)
+        except ValueError as exc:
+            raise _error("invalid_params", str(exc)) from exc
+        session.options = build_options(store.load(session.project_name, chat_id=session.session_id))
+
+    def _open_session(self, session: AcpSession, initial_options) -> None:
+        """Register *session* with the options it starts with; the caller answers with them."""
+        from .acp_options import build_options
+
+        project = self._store().load(session.project_name, chat_id=session.session_id)
+        session.options = build_options(project)
+        session.title = _chat_title(project, session.session_id)
+        for option in initial_options or []:
+            self._apply_option(session, option.config_id, option.value)
+        self._sessions[session.session_id] = session
+        self._publish_after_response()
+
+    async def new_session(self, cwd: str, mcp_servers=None, config_options=None, **_kwargs):
         store, project = self._project_for(cwd)
         connectors = session_connectors(mcp_servers, self._taken_connector_ids())
         await self._open_connectors(connectors)
         chat_id = str(uuid.uuid4())
         store.create_chat(project.name, chat_id, _("default_chat_name"), auto_title_pending=True)
-        self._sessions[chat_id] = AcpSession(chat_id, project.name, project.project_path, connectors)
-        return schema.NewSessionResponse(session_id=chat_id)
+        session = AcpSession(chat_id, project.name, project.project_path, connectors)
+        try:
+            self._open_session(session, config_options)
+        except acp.RequestError:
+            store.delete_chat(project.name, chat_id)  # the empty chat created just above
+            raise
+        return schema.NewSessionResponse(session_id=chat_id, config_options=session.options)
 
-    async def load_session(self, cwd: str, session_id: str, mcp_servers=None, **_kwargs):
+    async def load_session(self, cwd: str, session_id: str, mcp_servers=None, config_options=None, **_kwargs):
         store, project = self._project_for(cwd)
         if not store.has_chat(project.name, session_id):
             raise _error("invalid_params", f"No session '{session_id}' in the project at {project.project_path}.")
         connectors = session_connectors(mcp_servers, self._taken_connector_ids())
         await self._open_connectors(connectors)
-        self._sessions[session_id] = AcpSession(session_id, project.name, project.project_path, connectors)
+        session = AcpSession(session_id, project.name, project.project_path, connectors)
+        self._open_session(session, config_options)
         loaded = store.load(project.name, chat_id=session_id)
         for message in getattr(loaded, "history", None) or []:
             role = message.get("role")
-            text = history_text(message.get("content"))
+            text = unfold_progress(history_text(message.get("content")))
             if not text:
                 continue
             if role == "user":
@@ -463,7 +724,11 @@ class OpalabotAcpAgent:
             else:
                 continue
             await self._conn.session_update(session_id=session_id, update=update)
-        return schema.LoadSessionResponse()
+        usage = store.get_chat_context_usage(project.name, session_id)
+        if usage.get("context_window"):
+            await self._conn.session_update(session_id=session_id, update=_usage_update(
+                int(usage["prompt_tokens"]), int(usage["context_window"])))
+        return schema.LoadSessionResponse(config_options=session.options)
 
     async def list_sessions(self, cwd: str | None = None, cursor: str | None = None, **_kwargs):
         if not cwd:
@@ -499,9 +764,6 @@ class OpalabotAcpAgent:
         project = store.load(session.project_name, chat_id=session_id)
         if project is None:
             raise _error("invalid_params", f"The project of session '{session_id}' is gone.")
-        if not (getattr(project, "active_model", "") or project.model):
-            raise _error("invalid_request", "No model is set for this project. Register one with `opalabotcli quickstart` "
-                           "or `/models add`, or import OpalaBot's with `opalabotcli import`.")
 
         loop = asyncio.get_running_loop()
 
@@ -509,6 +771,7 @@ class OpalabotAcpAgent:
             await self._conn.session_update(session_id=session_id, update=update)
 
         translator = AcpEventTranslator(send, loop)
+        transport = self._input_transport(session_id)
         data = {
             "agent": "chat_orchestrator",
             "prompt": text,
@@ -520,23 +783,60 @@ class OpalabotAcpAgent:
         if attachments:
             data["attachments"] = attachments
 
+        async def turn() -> bool:
+            """Run the prompt; whether the model answered it (a command does not reach it)."""
+            if _COMMAND_LINE.match(text) and await self._run_command(
+                data, translator, transport, alone=len(prompt) == 1
+            ):
+                return False
+            if not (getattr(project, "active_model", "") or project.model):
+                raise _error("invalid_request", "No model is set for this project. Register one with `opalabotcli quickstart` "
+                               "or `/models add`, or import OpalaBot's with `opalabotcli import`.")
+            await agent_stdin.handle_run(data)
+            return True
+
         set_project_context(project, store)
-        with connector_store.use_session_connectors(session.connectors), _turn_hooks(
-            translator, self._input_transport(session_id)
-        ):
-            task = asyncio.ensure_future(agent_stdin.handle_run(data))
+        files = AcpTextFiles(self._conn, session, self._client_capabilities, loop)
+        with connector_store.use_session_connectors(session.connectors), _turn_hooks(translator, transport, files):
+            task = asyncio.ensure_future(turn())
             self._running = (session_id, task)
             try:
                 await asyncio.wait({task})
             finally:
                 self._running = None
         await translator.drain()
+        self._publish_after_response()
         if task.cancelled():
             return schema.PromptResponse(stop_reason="cancelled")
         error = task.exception()
+        if isinstance(error, acp.RequestError):
+            raise error
         if error is not None:
             raise _error("internal_error", f"The turn failed: {error}")
+        if task.result() and not translator.errors:
+            # Not awaited: the title is a request of its own to the model, and
+            # the answer is already complete.
+            self._spawn(self._title_session(session))
         return schema.PromptResponse(stop_reason="end_turn")
+
+    async def _run_command(self, data: dict, translator: AcpEventTranslator, transport, *, alone: bool) -> bool:
+        """Run a `/command` line and show its output; False when it is a skill, which is a turn."""
+        from . import agent_stdin
+
+        def refuse(name: str) -> str | None:
+            if name in _CLIENT_COMMANDS:
+                return _("acp_command_not_here", cmd=name)
+            return None if alone else _("acp_command_alone", cmd=name)
+
+        async def confirm(question: str, default: bool = True) -> bool:
+            return await transport({"type": "confirm", "prompt": question, "options": ["yes", "no"]}) == "yes"
+
+        result = await agent_stdin.handle_slash_command(data, confirm=confirm, refuse=refuse)
+        if result.get("status") == "skill":
+            return False
+        output = "\n".join(str(message) for message in result.get("messages") or []).strip()
+        translator.message(output or _("acp_command_done", cmd=data["prompt"].split()[0]))
+        return True
 
     async def cancel(self, session_id: str, **_kwargs) -> None:
         running = self._running
@@ -600,19 +900,21 @@ class OpalabotAcpAgent:
 class _turn_hooks:
     """Route the engine's events and questions to the ACP client for one turn."""
 
-    def __init__(self, translator: AcpEventTranslator, transport) -> None:
+    def __init__(self, translator: AcpEventTranslator, transport, files: AcpTextFiles) -> None:
         self._translator = translator
+        self._files = files
         self._transport = transport
 
     def __enter__(self):
         import litellm
 
-        from . import agent_stdin, cli_render
+        from . import agent_stdin, cli_render, text_files
 
         self._saved = (agent_stdin.event_hook, getattr(litellm, "event_hook", None))
         agent_stdin.event_hook = self._translator
         litellm.event_hook = self._translator
         agent_stdin.set_input_transport(self._transport)
+        text_files.set_text_file_client(self._files)
         # Background commands run as they do in the terminal: a process of this
         # session, with its output in a log file under the project.
         agent_stdin.set_background_command_runner(cli_render.terminal_background_command)
@@ -623,8 +925,9 @@ class _turn_hooks:
     def __exit__(self, *_exc) -> None:
         import litellm
 
-        from . import agent_stdin
+        from . import agent_stdin, text_files
 
+        text_files.set_text_file_client(None)
         agent_stdin.event_hook, litellm.event_hook = self._saved
         agent_stdin.set_input_transport(None)
         agent_stdin.set_background_command_runner(None)

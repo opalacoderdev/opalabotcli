@@ -1626,7 +1626,7 @@ ao provedor sem autenticação e toda configuração por modelo fica como não d
 `prompt_profile` (apelido `profile`: `detailed` ou `concise`), `prompt_features`
 (apelido `features`: as funcionalidades separadas por vírgula — `web`, `memory`, `read`,
 `write`, `commands`, `documents`, `images`, `skills`, `agents`, `monitors`, `connectors`,
-`connector_setup`, `catalog`, `ask` — ou `none`), `orchestrator_policy` (apelido
+`connector_setup`, `catalog`, `ask`, `tasks` — ou `none`), `orchestrator_policy` (apelido
 `policy`: `direct` ou `delegate`), `temperature`, `max_tokens`, `seed`, `top_p`, `top_k`,
 `min_p`, `frequency_penalty`, `presence_penalty`, `repetition_penalty`,
 `reasoning_effort`, `supports_image_generation`, `image_route`,

@@ -54,6 +54,9 @@ These are yours — you hold every one of them, and a small job is always cheape
 <!-- if write -->
 * **Change files:** `write_file` is the **only** tool that creates a file. To change existing text prefer `edit_file`: it finds the passage by its text, so an earlier edit cannot shift it the way line numbers shift. `replace_content_range` and `write_content_pos` work on files that already exist.
 <!-- endif -->
+<!-- if tasks -->
+* **Show progress:** for work of three or more steps, list them with `update_task_list` and send the whole list again as each step starts and ends, in the same response as the work itself. Before your final answer, make its statuses true: a step you did not finish stays `pending`.
+<!-- endif -->
 <!-- if documents -->
 * **Office files** come from `create_docx_file` and `create_pptx_file`, never from raw binary writes; `convert_office_document` turns one office format into another or into PDF with the user's LibreOffice.
 <!-- endif -->

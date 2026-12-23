@@ -2081,8 +2081,15 @@ async def handle_load_project(data: dict):
         "worker_model": current_project.worker_model,
     })
 
-async def handle_slash_command(data: dict) -> dict:
+async def handle_slash_command(data: dict, *, confirm=None, refuse=None) -> dict:
     """Execute a slash command and return a plain JSON result (no streaming).
+
+    ``confirm(prompt, default) -> bool`` (async) answers the command's yes/no
+    questions while it runs; without it the command pauses and the "confirm"
+    result below is returned. ``refuse(name)`` may return the reason the
+    front-end does not run the command with that primary name; it is asked once
+    the line is resolved (skill, alias), before anything runs. Cancelling this
+    call cancels the command.
 
     Returns:
         {"status": "done", "messages": [...]}  when the command completes.
@@ -2137,6 +2144,10 @@ async def handle_slash_command(data: dict) -> dict:
     # no renderer and report success for something that did not happen.
     if _registry.is_cli_only(cmd):
         return {"status": "error", "messages": [f"🔴 {_translate('cli_command_cli_only', cmd=cmd)}"]}
+
+    refusal = refuse(_registry.entry(cmd)["name"]) if refuse is not None else None
+    if refusal:
+        return {"status": "error", "messages": [f"🔴 {refusal}"]}
 
     messages = []
 
@@ -2250,7 +2261,7 @@ async def handle_slash_command(data: dict) -> dict:
         finally:
             _gui_input_pending.pop(req_id, None)
 
-    T._async_confirm_hook = _gui_confirm_hook
+    T._async_confirm_hook = confirm or _gui_confirm_hook
 
     def _restore():
         T.success            = orig_success
@@ -2281,7 +2292,12 @@ async def handle_slash_command(data: dict) -> dict:
     cmd_task = asyncio.create_task(_run_cmd())
 
     # Wait until command finishes OR pauses for confirmation
-    signal = await confirm_future
+    try:
+        signal = await confirm_future
+    except asyncio.CancelledError:
+        cmd_task.cancel()
+        await asyncio.wait({cmd_task})
+        raise
 
     def _finish() -> dict:
         _close_literal_run()

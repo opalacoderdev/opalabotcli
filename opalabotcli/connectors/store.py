@@ -274,9 +274,55 @@ def add_imported(items: Iterable[dict]) -> tuple[list[str], list[tuple[str, str]
     return added, skipped
 
 
+# ─── Session connectors ──────────────────────────────────────────────────────
+#
+# A front-end may hand MCP servers to one session (ACP ``session/new``
+# ``mcpServers``: the GUI's window server). They are connectors like the stored
+# ones for the turns of that session, and nothing else: they live in memory, are
+# never written to the registry, and exist only while their session is the one
+# running (`use_session_connectors`). A process runs one turn at a time
+# (`acp_agent`), so one active set at a time is enough.
+
+_SESSION_CONNECTORS: dict[str, Connector] = {}
+
+
+class use_session_connectors:
+    """Make *connectors* visible to `list_connectors` and `get_connector` for a block.
+
+    An id already in the registry is refused: a session must not shadow the
+    user's own connector.
+    """
+
+    def __init__(self, connectors: Iterable[Connector]):
+        self._connectors = list(connectors)
+        self._previous: dict[str, Connector] = {}
+
+    def __enter__(self) -> "use_session_connectors":
+        with _LOCK:
+            stored = {connector.id for connector in _read_all()}
+            for connector in self._connectors:
+                if connector.id in stored:
+                    raise ConnectorError(
+                        f"The session's MCP server id '{connector.id}' is already a connector here."
+                    )
+            self._previous = dict(_SESSION_CONNECTORS)
+            _SESSION_CONNECTORS.clear()
+            _SESSION_CONNECTORS.update({connector.id: connector for connector in self._connectors})
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        with _LOCK:
+            _SESSION_CONNECTORS.clear()
+            _SESSION_CONNECTORS.update(self._previous)
+
+
+def is_session_connector(connector_id: str) -> bool:
+    return connector_id in _SESSION_CONNECTORS
+
+
 def list_connectors() -> list[Connector]:
     with _LOCK:
-        return _read_all()
+        return _read_all() + list(_SESSION_CONNECTORS.values())
 
 
 def get_connector(connector_id: str) -> Connector:
@@ -430,8 +476,13 @@ def delete_connector(connector_id: str) -> None:
 
 
 def save_catalog(connector_id: str, tools: list[dict]) -> Connector:
-    """Record the tools the server listed."""
+    """Record the tools the server listed (in memory for a session connector)."""
     with _LOCK:
+        session_connector = _SESSION_CONNECTORS.get(connector_id)
+        if session_connector is not None:
+            session_connector.tools = list(tools)
+            session_connector.tools_refreshed_at = time.time()
+            return session_connector
         connectors = _read_all()
         for connector in connectors:
             if connector.id == connector_id:

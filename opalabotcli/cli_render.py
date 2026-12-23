@@ -173,7 +173,7 @@ class TerminalEventRenderer:
             self.handle(payload)
         except Exception:
             # A rendering fault must never take the agent turn down with it.
-            if os.environ.get("OPALABOT_CLI_RENDER_DEBUG") == "1":
+            if os.environ.get("OPALABOTCLI_RENDER_DEBUG") == "1":
                 import traceback
 
                 traceback.print_exc(file=sys.stderr)
@@ -542,8 +542,12 @@ class TerminalEventRenderer:
         # One text channel: if the stream already showed this answer, showing it
         # again would duplicate it. Only the difference is worth printing, and
         # only when the stream is a prefix of the final text.
-        if streamed and response.startswith(streamed):
-            remainder = response[len(streamed):]
+        # Measured against the stream as printed (only leading space dropped), so
+        # the remainder does not repeat a space the stream already ended with.
+        sent = self.streamed_text.lstrip()
+        base = sent if response.startswith(sent) else streamed
+        if streamed and response.startswith(base):
+            remainder = response[len(base):]
             if remainder.strip():
                 self._raw(remainder)
                 self._newline()

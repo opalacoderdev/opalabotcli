@@ -121,6 +121,46 @@ them works fully.
 | Antigravity CLI | `agy acp` (listed by the official headless docs) | version on the user's Windows machine; permission requests in-session; image prompts; `session/load` |
 | Claude Code | the `claude-agent-acp` adapter (agentclientprotocol organization) | how it is installed and updated; subscription sign-in through it; image prompts |
 
+### 3.8 What `opalabotcli acp` implements (first version, 2026-12-23)
+
+`opalabotcli/acp_agent.py`, over the same engine as the REPL (`agent_stdin.handle_run`).
+
+- **Offered:** `initialize` (`loadSession`, `promptCapabilities.image` and
+  `embeddedContext`, `mcpCapabilities.http`, `sessionCapabilities.list`),
+  `session/new`, `session/load` (replays the chat's user and assistant
+  messages), `session/list` (needs `cwd`), `session/prompt`, `session/cancel`,
+  and `session/request_permission` for tool permissions and plan approvals.
+- **Session = chat.** `cwd` selects the project registered for that folder; a
+  folder holding `.opalabotcli/` is imported, any other one gets a new project
+  (as `opalabotcli --here`), with the catalog's default model. The session id is
+  the chat id.
+- **One turn at a time per process.** A `session/prompt` while another turn runs
+  is refused with an error that says so; a GUI that needs a look-up turn while
+  the chat's turn runs starts a second `opalabotcli acp`.
+- **Session MCP servers** (stdio and http) are connected when the session opens,
+  and a server that cannot be reached fails `session/new` with the reason. They
+  are never written to the user's connector registry, are visible only to their
+  session's turns, and their tools follow the session's permission mode.
+- **Prompt content:** text; images (attached as the REPL attaches them);
+  `resource_link` to a local file (attached: documents extracted, images
+  compressed; another link is named in the prompt); embedded text resources
+  (quoted with their URI) and blobs (attached). Another block type is an error.
+- **Updates sent:** `agent_message_chunk` (answer; the final response adds only
+  what the stream did not show; warnings and errors are shown in it, marked),
+  `agent_thought_chunk` (reasoning and the engine's notices), `tool_call` /
+  `tool_call_update` (id, kind, status, path locations, result preview).
+- **Not answered over ACP v1:** free-text questions (`ask_question`), secret
+  prompts and interactive terminal commands. The tool fails at once with the
+  reason, so the model goes on without an answer nobody gave.
+- **The stdout channel carries only protocol.** Descriptors 0 and 1 are moved to
+  private ones at start; descriptor 1 then goes to stderr and 0 to the null
+  device, so neither a stray print nor a command the agent runs can reach the
+  client's stream (`opalabotcli/acp_stdio.py`).
+- **Not yet:** config options (§3.5: model, worker model, profile, effort,
+  mode), `available_commands_update`, `plan`, `usage_update`, the session
+  title, `fs/*` client methods (§3.1: unsaved buffers), terminals, and the MCP
+  servers' `instructions` (§10).
+
 ## 4. Terminal sessions
 
 Unchanged from OpalaBot §2.34: the agent button opens the CLI in a `main-N`

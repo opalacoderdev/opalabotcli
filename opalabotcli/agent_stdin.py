@@ -8,6 +8,7 @@ import time
 import io
 import re
 import threading
+import contextvars
 from datetime import datetime, timezone
 
 # ── Force UTF-8 on all I/O streams (critical for PyInstaller --windowed) ─────
@@ -197,6 +198,23 @@ def unattended_refusal(what: str) -> str:
     )
 
 
+#: The id of the tool call running in this task, set by `wrap_tool`. It rides
+#: on the `tool_call`/`tool_result` events and on an input request made while
+#: the call runs, so a front-end can tie a permission request to the call it
+#: gates and match results to calls that run in parallel.
+CURRENT_TOOL_CALL_ID: contextvars.ContextVar[str] = contextvars.ContextVar("opalabotcli_tool_call_id", default="")
+
+
+class InputUnavailable(Exception):
+    """A front-end cannot ask this kind of question; the message says why.
+
+    Raised by an input transport instead of answering. `request_user_input`
+    raises it to the tool that asked, at once, so the tool fails with the reason
+    rather than waiting for an answer that will never come, and never receives
+    an answer the user did not give.
+    """
+
+
 async def request_user_input(
     prompt: str,
     *,
@@ -261,6 +279,9 @@ async def request_user_input(
         request["markdown_content"] = markdown_content
     if agent:
         request["agent"] = agent
+    tool_call_id = CURRENT_TOOL_CALL_ID.get()
+    if tool_call_id:
+        request["tool_call_id"] = tool_call_id
 
     transport_task = None
     try:
@@ -271,6 +292,10 @@ async def request_user_input(
                     answer = await _input_transport(dict(request))
                 except asyncio.CancelledError:
                     raise
+                except InputUnavailable as exc:
+                    if not fut.done():
+                        fut.set_exception(exc)
+                    return
                 except Exception as exc:
                     _logging.getLogger(__name__).warning(
                         "Input transport failed for %s: %s", req_id, exc
@@ -1941,11 +1966,16 @@ def wrap_tool(original_tool):
             raise TypeError("wrapped_run expects a Pydantic BaseModel as its first argument or 'input' keyword argument.")
             
         dump_kwargs = input_data.model_dump()
+        import uuid
+
+        call_id = uuid.uuid4().hex
+        call_token = CURRENT_TOOL_CALL_ID.set(call_id)
         # `summary` is the short description of the call the terminal prints
         # (`cli_render._on_tool_call`), so the window's chat can say what is
         # running in the same words instead of the raw arguments.
         print_event("tool_call", {
             "tool": name,
+            "call_id": call_id,
             "arguments": dump_kwargs,
             "summary": _compact_tool_argument_summary(dump_kwargs),
         })
@@ -1969,7 +1999,10 @@ def wrap_tool(original_tool):
             print_event("problem", {"tool": name, "message": str(e), "severity": "error"})
             raise
         finally:
-            print_event("tool_result", {"tool": name, "result": str(res_val), "is_error": is_error})
+            print_event("tool_result", {
+                "tool": name, "call_id": call_id, "result": str(res_val), "is_error": is_error,
+            })
+            CURRENT_TOOL_CALL_ID.reset(call_token)
         return result
         
     object.__setattr__(original_tool, "run", wrapped_run)

@@ -27,6 +27,8 @@ dependencies = [
     # against 2.3.0. 2.x depends on httpx2, which requires Python >= 3.11 -- the
     # reason `requires-python` is 3.11.
     "mcp>=2.3.0",
+    # `opalabotcli acp` (opalabotcli/acp_agent.py), ACP v1; verified against 1.1.0.
+    "agent-client-protocol>=1.1.0",
     "python-dotenv>=1.0.0",
     "rich>=13.0.0",
     # The REPL's input line (opalabotcli/cli_input.py): history, completion and a

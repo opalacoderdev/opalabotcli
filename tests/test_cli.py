@@ -616,6 +616,15 @@ def test_only_the_part_the_stream_missed_is_added():
     assert "and the rest" in out
 
 
+def test_the_added_part_does_not_repeat_the_space_the_stream_ended_with():
+    out, _ = _render([
+        {"event": "stream_chunk", "content": "Hello "},
+        {"event": "agent_response", "response": "Hello world"},
+    ])
+    # The rest starts on its own line, without the space the stream already printed.
+    assert "\nworld" in out and "\n world" not in out
+
+
 def test_tool_calls_and_results_are_shown():
     out, _ = _render([
         {"event": "tool_call", "tool": "read_file", "arguments": {"path": "main.tex"}},

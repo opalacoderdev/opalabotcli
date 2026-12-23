@@ -1472,6 +1472,10 @@ def main() -> None:
         from .transfer_cli import main as transfer_main
 
         sys.exit(transfer_main(sys.argv[2:]))
+    if sys.argv[1:2] == ["acp"]:
+        from .acp_agent import main as acp_main
+
+        sys.exit(acp_main(sys.argv[2:]))
     if sys.argv[1:2] == ["import"]:
         from .legacy_import import main as import_main
 

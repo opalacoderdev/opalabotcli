@@ -303,6 +303,7 @@ Recognized commands:
 * `/add-model` or `/add_model` (CLI only): register a model step by step — provider, name, `num_ctx`, thinking support; needs a provider first
 * `/set-provider-field` or `/set_provider_field` `<id> <field> <value>`: change one field of a provider connection
 * `/set-model-field` or `/set_model_field` `<id> <field> <value>`: change one field of a catalog model (for every project using it)
+* `/profile [concise | detailed]`, `/num-ctx` or `/num_ctx` `[<tokens> | auto]`, `/thinking [on | off]`, `/features [<group>,... | +<group> -<group> | none]`, `/temperature [<value> | default]` (CLI only): change that setting of the model this chat runs on, in the catalog (every chat on that model); a menu or the current value with no argument
 * `/remove-provider` or `/remove_provider` `<id>`, `/remove-model` or `/remove_model` `<id>`: remove a connection (only when no model uses it) or a catalog model
 * `/set-main-model <id>`: set primary model
 * `/set-worker-model <id>`: set the model helpers run on (the worker model)

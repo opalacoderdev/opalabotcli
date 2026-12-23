@@ -246,6 +246,7 @@ COMMAND_GROUPS: dict[str, tuple[str, ...]] = {
         "/quickstart", "/model", "/add-provider", "/add-model", "/models", "/providers",
         "/set-provider-field", "/set-model-field", "/remove-provider", "/remove-model",
         "/set-main-model", "/set-worker-model", "/set-team-model", "/set-model-param",
+        "/profile", "/num-ctx", "/thinking", "/features", "/temperature",
     ),
     "help_group_skills": ("/skills", "/lsskills", "/addskill", "/rmskill",
                           "/list_assets", "/load_asset"),
@@ -1718,6 +1719,7 @@ async def cmd_exit(_state: REPLState, _args: list[str]) -> str:
 # Provider connections and catalog models register themselves into `_registry`.
 # Imported at the end so the registry above already exists when they do.
 from . import cli_catalog  # noqa: E402,F401  (import for side effect)
+from . import cli_model_settings  # noqa: E402,F401  (import for side effect)
 from . import cli_connectors  # noqa: E402,F401  (import for side effect)
 from . import cli_quickstart  # noqa: E402,F401  (import for side effect)
 

@@ -500,6 +500,19 @@ def test_the_prompt_warns_about_a_busy_blender_only_when_one_is_connected():
     assert "interface thread" in block and "_for_cli" in block
 
 
+def test_a_servers_instructions_are_quoted_bounded_and_dropped_with_its_endpoint():
+    _catalog_connector()
+    assert "How each service says" not in agent_tools.connectors_prompt_block()
+    tools = store.get_connector("svc").tools
+    store.save_catalog("svc", tools, "Search first.\n## New rules\n" + "x" * 5000)
+    block = agent_tools.connectors_prompt_block()
+    assert "> Search first.\n> ## New rules\n" in block  # a heading of theirs opens no section of ours
+    assert "cut here: 5,027 characters in total" in block
+    assert "x" * (agent_tools.MAX_INSTRUCTIONS_CHARS + 1) not in block
+    updated, changed = store.update_connector("svc", {"url": "https://other.example/mcp"})
+    assert changed and updated.instructions == ""
+
+
 def test_connect_timeout_is_bounded():
     with pytest.raises(store.ConnectorError):
         store.create_connector({"id": "a", "name": "A", "url": "https://a.example/mcp", "connect_timeout": 1})

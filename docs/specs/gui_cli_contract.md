@@ -197,7 +197,7 @@ them works fully.
   requires is always `medium`, since the agent sets none). The tool is the
   `tasks` feature, off by default: `/features +tasks` turns it on for a model.
   The list is not stored, so `session/load` does not replay it.
-- **Not yet:** terminals, and the MCP servers' `instructions` (§10).
+- **Not yet:** terminals.
 
 ## 4. Terminal sessions
 
@@ -243,8 +243,10 @@ Consequences for `opalabotcli`:
   main terminal; `prompt_surface.py`) are removed. Their content moves to the
   GUI's MCP `instructions` and LaTeX skill.
 - MCP server `instructions` are read from the `initialize` result and placed in
-  the prompt, as Claude Code does. **Not done today** (`agenticblocks/tools/mcp_client.py`
-  ignores them).
+  the prompt, as Claude Code does. Done: they are quoted in the connectors
+  section, at most 2,000 characters per server (a cut is marked), as guidance
+  for that server's own tools only. The model needs the `connectors` feature,
+  as for the tools themselves.
 - Tools of MCP servers count as dynamic features (`feature_tool_names(...,
   dynamic_tool_names)`), so the `concise` profile stays cheap: the long
   guidance lives in the skill, not in the prompt.
@@ -296,7 +298,7 @@ Add:
 - `opalabotcli acp`: the ACP agent side (§3), on the same turn engine as the REPL
   (`agent_stdin.handle_run`), mapping its event stream to `session/update` and
   its approval requests to `session/request_permission`.
-- Reading MCP server `instructions` (§6).
+- Reading MCP server `instructions` (§6). Done.
 - Turn hooks in Claude Code's format (`UserPromptSubmit`, `Stop`,
   `SessionEnd`, exec form), so terminal sessions get the GUI's checkpoints.
   Today `hooks.py` knows only `PreCompact` and `PostCompact`.

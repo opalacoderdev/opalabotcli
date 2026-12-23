@@ -94,6 +94,8 @@ class Connector:
     #: opening a connection (`agenticblocks.tools.mcp_client.MCPToolSpec.to_dict`).
     tools: list[dict] = field(default_factory=list)
     tools_refreshed_at: float | None = None
+    #: What the server says about using its tools, as last received with the catalog.
+    instructions: str = ""
     created_at: float = 0.0
     #: The catalog entry this connector was created from (`presets.py`), if any.
     #: A preset may supply the OAuth client OpalaBot ships for its service.
@@ -458,6 +460,7 @@ def update_connector(connector_id: str, data: dict) -> tuple[Connector, bool]:
             changed = updated.endpoint_signature() != before
             if changed:
                 updated.tools = []
+                updated.instructions = ""
                 updated.tools_refreshed_at = None
                 updated.enabled_tools = None
             connectors[index] = updated
@@ -475,18 +478,20 @@ def delete_connector(connector_id: str) -> None:
         _write_all(remaining)
 
 
-def save_catalog(connector_id: str, tools: list[dict]) -> Connector:
-    """Record the tools the server listed (in memory for a session connector)."""
+def save_catalog(connector_id: str, tools: list[dict], instructions: str = "") -> Connector:
+    """Record the server's tools and instructions (in memory for a session connector)."""
     with _LOCK:
         session_connector = _SESSION_CONNECTORS.get(connector_id)
         if session_connector is not None:
             session_connector.tools = list(tools)
+            session_connector.instructions = instructions
             session_connector.tools_refreshed_at = time.time()
             return session_connector
         connectors = _read_all()
         for connector in connectors:
             if connector.id == connector_id:
                 connector.tools = list(tools)
+                connector.instructions = instructions
                 connector.tools_refreshed_at = time.time()
                 _write_all(connectors)
                 return connector

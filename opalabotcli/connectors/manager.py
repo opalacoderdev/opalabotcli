@@ -197,7 +197,7 @@ class ConnectionManager:
                 self._flows.pop(connector_id, None)
             self._bridges[connector_id] = bridge
             self._signatures[connector_id] = connector.endpoint_signature()
-            store.save_catalog(connector_id, [spec.to_dict() for spec in specs])
+            store.save_catalog(connector_id, [spec.to_dict() for spec in specs], bridge.instructions)
             self._set(connector_id, status="connected", error="", connected_at=time.time(),
                       tool_count=len(specs), needs_authorization=False)
             return specs

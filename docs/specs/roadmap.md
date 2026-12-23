@@ -24,6 +24,7 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - `opalabotcli acp` (contract §3.8): sessions, permissions, session MCP servers, config
   options, commands, usage, plan (the optional `tasks` feature), the session title and
   the client's `fs/*` methods.
+- MCP servers' `instructions` reach the prompt (contract §6).
 - Linux quick start installs Ollama for the user, with no `zstd` program and no sudo.
 - The quick-start model holds the `catalog` tools: it can add providers and models.
 - `/profile`, `/num-ctx`, `/thinking`, `/features`, `/temperature`.
@@ -31,8 +32,7 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 
 ## Next, in order
 
-1. **Contract §10 gaps**: MCP server `instructions` (agenticblocks' MCP client ignores
-   them); turn hooks `UserPromptSubmit`, `Stop`, `SessionEnd`; a plugin directory in
+1. **Contract §10 gaps**: turn hooks `UserPromptSubmit`, `Stop`, `SessionEnd`; a plugin directory in
    Claude Code's layout; images in the REPL (`@path`, pasting through `win_clipboard`);
    a `/connect` wizard; `keep_awake` during long turns.
 2. **Rewrite the guide for the CLI** (`opalabotcli/guides/tutorial.{en,pt}.md`). Apart

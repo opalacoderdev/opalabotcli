@@ -363,6 +363,10 @@ class MCPClientBridge:
         self.on_tools_changed = on_tools_changed
         #: Set when the server announced that its tool list changed.
         self.tools_changed = False
+        #: What the server says about using it (``instructions`` of its
+        #: ``initialize`` result), set by `open`. Text written by the server: a
+        #: caller that puts it in a prompt decides how far to trust it.
+        self.instructions = ""
         self._client: Any = None
         self._owner: asyncio.Task | None = None
         self._closing: asyncio.Event | None = None
@@ -445,6 +449,7 @@ class MCPClientBridge:
 
     async def _hold(self, client: Any, ready: asyncio.Future) -> None:
         self._client = client
+        self.instructions = str(client.instructions or "").strip()
         if not ready.done():
             ready.set_result(None)
         assert self._closing is not None

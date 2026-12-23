@@ -339,7 +339,7 @@ def test_the_command_speaks_only_protocol_on_stdout(tmp_path):
 _WINDOW_SERVER = '''
 from mcp.server.mcpserver import MCPServer
 
-server = MCPServer("window")
+server = MCPServer("window", instructions="Call open_file to show a file.")
 
 @server.tool()
 def open_file(path: str) -> str:
@@ -363,7 +363,7 @@ def connector_home(tmp_path, monkeypatch):
 
 def test_a_session_mcp_server_serves_its_session_only(agent, project_dir, connector_home, monkeypatch, tmp_path):
     from opalabotcli.connectors import store
-    from opalabotcli.connectors.agent_tools import build_connector_tools
+    from opalabotcli.connectors.agent_tools import build_connector_tools, connectors_prompt_block
     from opalabotcli.connectors.manager import get_manager
 
     script = tmp_path / "window_server.py"
@@ -374,6 +374,7 @@ def test_a_session_mcp_server_serves_its_session_only(agent, project_dir, connec
         connectors = store.list_connectors()
         during["ids"] = [c.id for c in connectors]
         during["tools"] = [getattr(t, "name", "") for t in build_connector_tools()]
+        during["prompt"] = connectors_prompt_block()
         result = await get_manager().call_tool(connectors[0].id, "open_file", {"path": "main.tex"})
         during["result"] = str(result)
 
@@ -395,6 +396,7 @@ def test_a_session_mcp_server_serves_its_session_only(agent, project_dir, connec
     assert during["ids"] == ["s-opalatex-window"]
     assert any("open_file" in name for name in during["tools"])
     assert "opened main.tex" in during["result"]
+    assert "> Call open_file to show a file." in during["prompt"]
     # Outside its session the server is gone, and it was never written down.
     assert store.list_connectors() == []
     assert not (connector_home / "mcp_connectors.json").exists()

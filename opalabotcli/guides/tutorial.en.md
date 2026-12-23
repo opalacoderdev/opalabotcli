@@ -1069,7 +1069,7 @@ The service stops by itself after a while when there is nothing left to watch.
 - **In the terminal** — `opalabotcli monitors list`, `info <id>`, `pause <id>`,
   `resume <id>`, `cancel <id>`, `test <id>`,
   `daemon --status`, `service status|install|uninstall`, `tray status|on|off`, `notify-test`; `/monitors` does
-  the same inside `opalabotcli --cli`.
+  the same inside `opalabotcli`.
 
 ### Cautions
 
@@ -1456,7 +1456,7 @@ own and is never added to the conversation.
 Yes. The same agent, the same projects, the same skills — rendered in a terminal
 instead of a window.
 
-**Starting it** — `opalabotcli --cli` opens the interactive session. Run it inside a
+**Starting it** — `opalabotcli` opens the interactive session. Run it inside a
 project directory and it opens that project; add `--here` to register the current
 directory as a new project, or `--project <name>` to pick one by name.
 
@@ -1494,10 +1494,11 @@ agent's last change. `/alias` lists them and adds your own (`/alias /s /mode pla
 alias can never take the name of an OpalaBot command. To erase the project's memory and
 every chat, the command is `/clear_project_data`.
 
-**Installing just this** — the command-line interface is the base install:
-`pip install opalabot` or `uv tool install opalabot` gives you the agent without the
-desktop stack. The window needs `pip install "opalabot[gui]"`. LaTeX compilation uses a
-`tectonic` found on your `PATH`.
+**Installing** — with Python 3.11 or newer,
+`pipx install "git+https://github.com/opalacoderdev/opalabotcli@cli-extraction"` (or the
+same with `uv tool install`) installs the `opalabotcli` command in its own environment.
+`opalabotcli --version` checks it. LaTeX compilation uses a `tectonic` found on your
+`PATH`.
 
 **What it cannot do** — anything that is the editor rather than the agent: the PDF
 preview, SyncTeX, the rich-text and WYSIWYG modes, PDF annotations, PDF presentation mode,

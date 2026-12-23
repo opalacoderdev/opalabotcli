@@ -1109,7 +1109,7 @@ há mais nada para observar.
 - **No terminal** — `opalabotcli monitors list`, `info <id>`, `pause <id>`, `resume <id>`,
   `cancel <id>`, `test <id>`, `daemon --status`,
   `service status|install|uninstall`, `tray status|on|off`, `notify-test`; `/monitors` faz o mesmo dentro do
-  `opalabotcli --cli`.
+  `opalabotcli`.
 
 ### Cuidados
 
@@ -1512,7 +1512,7 @@ própria e nunca é adicionada à conversa.
 Pode. O mesmo agente, os mesmos projetos, as mesmas skills — renderizados num terminal
 em vez de numa janela.
 
-**Como iniciar** — `opalabotcli --cli` abre a sessão interativa. Rode dentro do diretório de
+**Como iniciar** — `opalabotcli` abre a sessão interativa. Rode dentro do diretório de
 um projeto e ele abre esse projeto; use `--here` para registrar o diretório atual como um
 projeto novo, ou `--project <nome>` para escolher pelo nome.
 
@@ -1550,10 +1550,11 @@ agente. `/alias` lista esses nomes e cria os seus (`/alias /s /mode plan`); um a
 toma o nome de um comando do OpalaBot. Para apagar a memória do projeto e todos os chats, o
 comando é `/clear_project_data`.
 
-**Instalar só isso** — a interface de linha de comando é a instalação base:
-`pip install opalabot` ou `uv tool install opalabot` entrega o agente sem a pilha do
-desktop. A janela precisa de `pip install "opalabot[gui]"`. A compilação LaTeX usa um
-`tectonic` encontrado no seu `PATH`.
+**Instalação** — com Python 3.11 ou mais novo,
+`pipx install "git+https://github.com/opalacoderdev/opalabotcli@cli-extraction"` (ou o
+mesmo com `uv tool install`) instala o comando `opalabotcli` num ambiente próprio.
+`opalabotcli --version` confere. A compilação LaTeX usa um `tectonic` encontrado no seu
+`PATH`.
 
 **O que ela não faz** — tudo o que é editor e não agente: pré-visualização do PDF, SyncTeX,
 os modos rich text e WYSIWYG, anotações em PDF, modo apresentação do PDF, ditado e leitura em voz

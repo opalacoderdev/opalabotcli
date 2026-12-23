@@ -434,7 +434,10 @@ PROMPT_FEATURES: tuple[PromptFeature, ...] = (
         ("list_model_catalog", "add_provider_connection", "set_provider_api_key",
          "update_provider_connection", "remove_provider_connection", "add_catalog_model",
          "update_catalog_model", "remove_catalog_model", "set_active_model"),
-        tokens=2200, detailed_tokens=2400,
+        "- Add providers and models yourself with the catalog tools (`list_model_catalog` first); "
+        "to make a model run in this chat call `set_active_model`. Never ask for an API key in the "
+        "chat: the tool asks for it in a password field.",
+        tokens=2300, detailed_tokens=2400,
     ),
     PromptFeature("ask", ("ask_question",), tokens=500, detailed_tokens=1050),
 )

@@ -269,3 +269,22 @@ def test_plan_mode_offers_the_change_tools_so_the_model_can_plan_with_them(env):
     env["project"].mode = "auto"
     call(env, "add_catalog_model", connection_id="opencode-go", name="deepseek-v4.1-flash")
     assert models_store.get_model("openai/deepseek-v4.1-flash") is not None
+
+
+def test_a_registered_model_says_how_to_use_it_in_this_chat(env):
+    """A small model registered the model and then said it was in use: the result names the next call."""
+    _add_connection(env)
+    env["answers"] = ["yes"]
+    result = call(env, "add_catalog_model", connection_id="opencode-go", name="glm-5.3")
+    assert "set_active_model(role='main', model_id='openai/glm-5.3')" in result or \
+        "set_active_model(role='main', model_id=" in result
+
+
+def test_the_feature_list_in_the_description_is_the_registry(env):
+    from opalabotcli.prompt_profiles import DEFAULT_FEATURES, FEATURE_IDS
+
+    description = env["tools"]["add_catalog_model"].description
+    assert ",".join(FEATURE_IDS) in description
+    assert f"default {','.join(DEFAULT_FEATURES)}>" in description
+    # No group the CLI does not have (the desktop's latex and ide were left behind).
+    assert "latex" not in description and ",ide," not in description

@@ -77,10 +77,11 @@ def test_local_model_is_registered_for_a_small_host(catalog):
     assert model["connection_id"] == "ollama-local"
     assert model["provider"] == "ollama"
     assert model["supports_thinking"] is True
-    # The concise profile with the default features keeps a small model's
-    # request near 3k tokens; that selection's minimum window is 8192.
+    # The concise profile with the default features plus the catalog tools
+    # (the first model registers the next ones); that selection's minimum
+    # window is 8192.
     assert model["prompt_profile"] == "concise"
-    assert model["prompt_features"] == ["web", "commands", "ask"]
+    assert model["prompt_features"] == ["web", "commands", "catalog", "ask"]
     assert model["num_ctx"] == 32768
     assert model["is_default"] is True
 
@@ -240,6 +241,8 @@ def test_openrouter_option_uses_the_model_the_sign_in_provisioned(catalog, menu,
     model = asyncio.run(cli_quickstart.run_quickstart())
     assert model["id"] == "openrouter/openrouter/free"
     assert models_store.get_default_model_id() == "openrouter/openrouter/free"
+    # The sign-in creates it with the defaults; the quick start adds the catalog tools.
+    assert "catalog" in models_store.get_model(model["id"])["prompt_features"]
 
 
 def test_openrouter_without_a_model_sets_nothing(catalog, menu, monkeypatch):
@@ -375,3 +378,25 @@ def test_ensure_running_without_ollama_reports_false(monkeypatch):
     monkeypatch.setattr(ollama_manager, "ollama_server_version", lambda timeout=1.0: None)
     monkeypatch.setattr(ollama_manager, "find_ollama_executable", lambda: None)
     assert ollama_manager.ensure_ollama_running() is False
+
+
+def test_the_first_model_can_register_providers_and_models(catalog):
+    """The quick start's models hold the catalog tools besides the defaults."""
+    from opalabotcli.prompt_profiles import DEFAULT_FEATURES
+
+    assert set(quickstart.QUICKSTART_FEATURES) == {*DEFAULT_FEATURES, "catalog"}
+    local = quickstart.register_local_ollama_model()
+    opencode = quickstart.register_opencode_go("sk-go")
+    for model in (local, opencode):
+        assert list(models_store.get_model(model["id"])["prompt_features"]) == list(quickstart.QUICKSTART_FEATURES)
+
+
+def test_granting_the_catalog_feature_keeps_the_others(catalog):
+    connection_id = models_store.ensure_local_ollama_connection()
+    models_store.add_or_update_model({"id": "ollama/x", "connection_id": connection_id, "provider": "ollama",
+                                      "name": "x", "prompt_features": ["web", "read"]})
+    assert quickstart.grant_catalog_feature("ollama/x")["prompt_features"] == ["web", "read", "catalog"]
+    # Granting twice changes nothing.
+    assert quickstart.grant_catalog_feature("ollama/x")["prompt_features"] == ["web", "read", "catalog"]
+    with pytest.raises(ValueError):
+        quickstart.grant_catalog_feature("ollama/missing")

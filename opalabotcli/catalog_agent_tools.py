@@ -39,6 +39,7 @@ from .cli_catalog import (
     parse_pairs,
 )
 from .i18n import _
+from .prompt_profiles import DEFAULT_FEATURES, FEATURE_IDS
 
 #: The role a tool names, and the project/chat column that stores it.
 _ROLE_COLUMNS = {"main": "model", "worker": "worker_model", "team": "team_model"}
@@ -401,8 +402,7 @@ def build_catalog_tools() -> tuple[list, list]:
             "(optional) is key=value pairs separated by spaces: num_ctx (context window; leave it out to "
             "detect it), supports_thinking=true|false, prompt_profile=detailed|concise (how much "
             "guidance the main agent gets), prompt_features=<comma-separated groups of tools the main "
-            "agent holds: web,memory,read,write,commands,latex,documents,images,skills,agents,ide,"
-            "monitors,connectors,connector_setup,catalog,ask, or none; default web,commands,latex,ask>, "
+            f"agent holds: {','.join(FEATURE_IDS)}, or none; default {','.join(DEFAULT_FEATURES)}>, "
             "orchestrator_policy=direct|delegate, edit_assist=true|false (assisted file editing for "
             "a model whose edits fail because it does not copy text exactly), temperature, max_tokens, "
             "top_p, top_k, min_p, seed, "
@@ -448,7 +448,12 @@ def build_catalog_tools() -> tuple[list, list]:
         await _discover_saved_model_window(payload["id"])
         saved = get_model(payload["id"]) or payload
         warning = await _ollama_problem_warning(payload["id"])
-        return f"Model '{payload['id']}' registered.\n{_model_line(saved)}" + (f"\nWarning: {warning}" if warning else "")
+        return (
+            f"Model '{payload['id']}' registered.\n{_model_line(saved)}"
+            + (f"\nWarning: {warning}" if warning else "")
+            + f"\nIt is not in use yet. To run it in this chat: set_active_model(role='main', "
+            f"model_id='{payload['id']}')."
+        )
 
     @opalabot_tool(
         name="update_catalog_model",

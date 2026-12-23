@@ -157,7 +157,7 @@ async def setup_openrouter() -> dict | None:
         # Never pick a model the sign-in did not provide.
         T.error(_("cli_quickstart_openrouter_no_model"))
         return None
-    return model
+    return quickstart.grant_catalog_feature(model["id"])
 
 
 def setup_opencode_go() -> dict | None:

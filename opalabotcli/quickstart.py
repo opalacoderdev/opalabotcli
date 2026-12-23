@@ -7,7 +7,7 @@ configurations and registers each with fields known to work:
 
 * **Local Ollama** -- a small reasoning model with tool calling
   (``lfm2.5-thinking:latest``, 1.2B parameters, ~730 MB), served on this machine.
-  It runs under the ``concise`` prompt profile with the default features: the
+  It runs under the ``concise`` prompt profile with ``QUICKSTART_FEATURES``: the
   request with every feature in detail (~23k tokens) is read from scratch, at a
   few hundred tokens per second, on a CPU-only host (PROJECT_DESIGN 2.8, prompt
   profiles). Its window is set to 32,768 tokens, the context length on the
@@ -18,6 +18,13 @@ configurations and registers each with fields known to work:
   OpenAI-compatible gateway, with its 1,000,000-token window as the gateway's
   model listing reports it (``GET https://opencode.ai/zen/go/v1/models``).
 
+Each model the quick start sets up holds the default features plus
+``catalog`` (``QUICKSTART_FEATURES``): it is the user's first and often only
+model, so it is the one asked to "add OpenRouter" or "register this model",
+and without the catalog tools it could only say it could not. The changes
+still ask the user in every mode, and keys go through a password field, never
+the chat (``opalabotcli/catalog_agent_tools.py``).
+
 This module only provisions the catalog; asking the user is the front-end's
 job (``opalabotcli/cli_quickstart.py``).
 """
@@ -27,6 +34,11 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from . import models_store
+from .prompt_profiles import DEFAULT_FEATURES, normalize_features
+
+#: The features of a model the quick start sets up: the defaults, plus the
+#: catalog tools, so the first model can register providers and models.
+QUICKSTART_FEATURES: tuple[str, ...] = tuple(normalize_features([*DEFAULT_FEATURES, "catalog"]))
 
 LOCAL_MODEL_NAME = "lfm2.5-thinking:latest"
 LOCAL_MODEL_NUM_CTX = 32768
@@ -55,6 +67,23 @@ def _model_under_connection(connection_id: str, name: str) -> Dict[str, Any] | N
     return None
 
 
+def grant_catalog_feature(model_id: str) -> Dict[str, Any]:
+    """Add ``catalog`` to the features of *model_id*, keeping the others.
+
+    For the model the OpenRouter sign-in registered, which the sign-in creates
+    with the default features. Returns the updated entry.
+    """
+    model = models_store.get_model(model_id)
+    if model is None:
+        raise ValueError(f"No model '{model_id}' in the catalog.")
+    features = list(model.get("prompt_features") or [])
+    if "catalog" not in features:
+        models_store.add_or_update_model({
+            **model, "prompt_features": normalize_features([*features, "catalog"]), "previous_id": model_id,
+        })
+    return models_store.get_model(model_id) or {}
+
+
 def make_default(model_id: str) -> Dict[str, Any]:
     """Make *model_id* the global default, so every chat without a choice runs on it."""
     return models_store.set_default_model(model_id)
@@ -80,6 +109,7 @@ def register_local_ollama_model(name: str = LOCAL_MODEL_NAME) -> Dict[str, Any]:
         "supports_thinking": True,
         "num_ctx": LOCAL_MODEL_NUM_CTX,
         "prompt_profile": LOCAL_MODEL_PROMPT_PROFILE,
+        "prompt_features": list(QUICKSTART_FEATURES),
     })
     return models_store.get_model(model_id) or {}
 
@@ -127,5 +157,6 @@ def register_opencode_go(api_key: str) -> Dict[str, Any]:
         "name": OPENCODE_GO_MODEL_NAME,
         "supports_thinking": True,
         "num_ctx": OPENCODE_GO_NUM_CTX,
+        "prompt_features": list(QUICKSTART_FEATURES),
     })
     return models_store.get_model(model_id) or {}

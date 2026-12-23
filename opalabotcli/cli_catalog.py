@@ -938,7 +938,7 @@ async def cmd_remove_provider(state: REPLState, args: list[str]) -> str | None:
             "  /set-model-field ollama/gemma4:26b temperature 0.3\n"
             "  /set-model-field ollama/gemma4:26b num_ctx 65536\n"
             "  /set-model-field ollama/gemma4:26b prompt_profile concise\n"
-            "  /set-model-field ollama/gemma4:26b prompt_features web,read,write,latex\n"
+            "  /set-model-field ollama/gemma4:26b prompt_features web,read,write,commands\n"
             "  /set-model-field ollama/gemma4:26b extra.keep_alive 30m\n\n"
             "Fields: those listed by /help /models. The change applies to every\n"
             "project using the model. A project-only override (num_ctx, stop, ...)\n"

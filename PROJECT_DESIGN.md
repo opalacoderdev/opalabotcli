@@ -1002,10 +1002,21 @@ the menu. `opalabot -p` never opens it (a script has nobody to answer); its
   Only a model that was pulled is registered: under the existing `ollama-local` connection
   (`models_store.ensure_local_ollama_connection`, shared with the local-model import, never
   overwriting a connection the user saved), with `supports_thinking`, the **concise** prompt
-  profile with the default features (~3k tokens of fixed request) and `num_ctx` **32768**
+  profile with `quickstart.QUICKSTART_FEATURES` and `num_ctx` **32768**
   (the model card's context length). The detailed profile with every feature (~23k tokens)
   does not fit what a CPU host can afford, and Ollama truncates from the front, dropping
   the instructions (§2.8, prompt profiles).
+- **Every quick-start model holds the catalog tools** (`QUICKSTART_FEATURES` = the default
+  features plus `catalog`; the OpenRouter sign-in's model gets it through
+  `quickstart.grant_catalog_feature`). It is the user's first, often only, model, so it is
+  the one asked to "create an OpenRouter connection" or "add this model"; with the default
+  features alone `lfm2.5-thinking` answered that it could not. Measured with it on a copy
+  of a real data folder: it registered the OpenRouter connection (approval, then the key in
+  a password field; the model only learned a key was given) and, asked to add a model and
+  use it, registered it and called `set_active_model`. That last step needed two changes:
+  the `catalog` group's concise guidance line (it had none) and `add_catalog_model`'s result
+  naming the exact `set_active_model` call; before them it registered the model and said it
+  was in use. Other new models keep `DEFAULT_FEATURES`.
 - **OpenRouter** — the OAuth PKCE sign-in of §2.8, now `cli_catalog.openrouter_sign_in`
   (shared with `/providers login`). The model is the one the sign-in provisioned
   (`openrouter/free`); a result without one sets nothing.

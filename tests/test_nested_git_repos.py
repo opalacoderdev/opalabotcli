@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from opalabot.vcs import (
+from opalabotcli.vcs import (
     NESTED_REPO_SCAN_MAX_DEPTH,
     find_nested_git_repos,
 )
@@ -66,7 +66,7 @@ def test_repository_inside_a_repository_reports_only_the_outermost(tmp_path):
 
 
 def test_skipped_directories_are_not_scanned(tmp_path):
-    for skipped in ("node_modules", ".venv", "__pycache__", ".opalabot"):
+    for skipped in ("node_modules", ".venv", "__pycache__", ".opalabotcli"):
         _mark_as_repo(tmp_path / skipped / "pkg")
     _mark_as_repo(tmp_path / "book")
 
@@ -102,7 +102,7 @@ def test_edits_inside_a_nested_repo_leave_no_turn_checkpoint(tmp_path):
     net diff, so both checkpoints are discarded and the Review UI shows nothing
     -- while `find_nested_git_repos` names the folder responsible.
     """
-    from opalabot.vcs import begin_agent_turn_checkpoint, finalize_agent_turn_checkpoint
+    from opalabotcli.vcs import begin_agent_turn_checkpoint, finalize_agent_turn_checkpoint
 
     inner = tmp_path / "book"
     inner.mkdir()
@@ -122,7 +122,7 @@ def test_edits_inside_a_nested_repo_leave_no_turn_checkpoint(tmp_path):
     log = subprocess.run(
         [
             "git",
-            f"--git-dir={tmp_path / '.opalabot' / '.shadowgit'}",
+            f"--git-dir={tmp_path / '.opalabotcli' / '.shadowgit'}",
             f"--work-tree={tmp_path}",
             "log",
             "--format=%s",

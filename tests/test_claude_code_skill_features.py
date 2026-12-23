@@ -15,18 +15,18 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-import opalabot.agent_stdin as agent_stdin
-import opalabot.memgpt_runtime as runtime
-import opalabot.subagents as subagents
-import opalabot.tools as tools
-from opalabot.project import ProjectData, ProjectStore
-from opalabot.skill_invocation import (
+import opalabotcli.agent_stdin as agent_stdin
+import opalabotcli.memgpt_runtime as runtime
+import opalabotcli.subagents as subagents
+import opalabotcli.tools as tools
+from opalabotcli.project import ProjectData, ProjectStore
+from opalabotcli.skill_invocation import (
     SkillInvocationError,
     invocable_skills,
     parse_invocation,
     resolve_skill_invocation,
 )
-from opalabot.skills import is_model_invocable, parse_skill_md, skill_error
+from opalabotcli.skills import is_model_invocable, parse_skill_md, skill_error
 
 
 def _write_skill(project_path, name, front: str, body="Do the thing."):
@@ -44,7 +44,7 @@ def _activate(project_path, *names):
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
     monkeypatch.setattr(agent_stdin, "print_event", lambda *_a, **_k: None)
@@ -107,7 +107,7 @@ disable-model-invocation: sometimes
 
 
 def test_every_skill_shipped_today_still_parses_cleanly():
-    from opalabot.skills import discover_skills
+    from opalabotcli.skills import discover_skills
 
     for skill in discover_skills(""):
         assert skill_error(skill) == "", (skill["name"], skill_error(skill))
@@ -298,7 +298,7 @@ async def test_a_skill_that_cannot_run_fails_the_turn_with_the_reason(monkeypatc
 
 
 def test_the_terminal_runs_a_skill_line_as_a_turn(project):
-    from opalabot.cli import _classify_skill_line
+    from opalabotcli.cli import _classify_skill_line
 
     _write_skill(project.project_path, "handoff", "name: handoff\ndescription: Write a handoff.")
     _activate(project.project_path, "handoff")
@@ -360,8 +360,8 @@ class _FakeAgent:
 def fake_subagent(monkeypatch):
     _FakeAgent.instances = []
     monkeypatch.setattr(subagents, "LLMAgentBlock", _FakeAgent)
-    import opalabot.litellm_compat as compat
-    import opalabot.token_usage as usage
+    import opalabotcli.litellm_compat as compat
+    import opalabotcli.token_usage as usage
     monkeypatch.setattr(compat, "wrap_agent_litellm_compat", lambda agent: agent)
     monkeypatch.setattr(usage, "attach_usage_tracking", lambda agent: agent)
     return _FakeAgent

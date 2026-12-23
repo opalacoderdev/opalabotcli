@@ -40,7 +40,7 @@ Google requires your own OAuth client; OpalaBot ships none.
 2. Save it as `~/.google_workspace_mcp/credentials.json` (or in the folder
    named by the `GOOGLE_WORKSPACE_MCP_HOME` environment variable).
 3. Run once, with the plugin's Python:
-   `<opalabot home>/mcp_plugins/google_workspace_mcp/.venv/Scripts/python server.py --auth`
+   `<opalabotcli home>/mcp_plugins/google_workspace_mcp/.venv/Scripts/python server.py --auth`
    (`.venv/bin/python` on Linux and macOS). A browser opens to authorize your
    account. The token is saved next to `credentials.json`.
 

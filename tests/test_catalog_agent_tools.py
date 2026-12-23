@@ -11,16 +11,16 @@ import asyncio
 
 import pytest
 
-from opalabot import catalog_agent_tools, models_store
-from opalabot.project import ProjectStore
+from opalabotcli import catalog_agent_tools, models_store
+from opalabotcli.project import ProjectStore
 
 SECRET = "sk-test-0123456789abcdef"
 
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    import opalabot.agent_stdin as agent_stdin
-    import opalabot.tools as tools_module
+    import opalabotcli.agent_stdin as agent_stdin
+    import opalabotcli.tools as tools_module
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models.json")
     models_store._invalidate_models_cache()
@@ -246,7 +246,7 @@ def test_set_project_model_changes_only_that_column(tmp_path, monkeypatch):
 def test_the_terminal_reads_a_secret_without_echo(monkeypatch):
     import getpass
 
-    from opalabot import cli_render
+    from opalabotcli import cli_render
 
     monkeypatch.setattr(getpass, "getpass", lambda prompt="": " typed-secret ")
     answer = asyncio.run(cli_render.terminal_input_transport({"type": "secret", "prompt": "Key?"}))

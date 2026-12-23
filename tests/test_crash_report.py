@@ -12,7 +12,7 @@ import sys
 import textwrap
 from pathlib import Path
 
-from opalabot import crash_report
+from opalabotcli import crash_report
 
 
 def _run_child(home: Path, body: str) -> subprocess.CompletedProcess:
@@ -21,7 +21,7 @@ def _run_child(home: Path, body: str) -> subprocess.CompletedProcess:
         f"""
         import sys
         sys.path.insert(0, {str(Path(crash_report.__file__).resolve().parent.parent)!r})
-        from opalabot import crash_report
+        from opalabotcli import crash_report
         crash_report.install(home={str(home)!r}, details={{"webengine_gpu": "auto"}})
         {textwrap.indent(textwrap.dedent(body), "        ").strip()}
         """

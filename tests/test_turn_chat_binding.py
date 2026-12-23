@@ -21,8 +21,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import opalabot.agent_stdin as stdin_mod
-from opalabot.project import PROJECT_SETTINGS_FIELDS, ProjectData, ProjectStore
+import opalabotcli.agent_stdin as stdin_mod
+from opalabotcli.project import PROJECT_SETTINGS_FIELDS, ProjectData, ProjectStore
 
 
 def test_settings_are_copied_without_the_chat_view():

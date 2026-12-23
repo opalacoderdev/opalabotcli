@@ -5,8 +5,8 @@ import sys
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from opalabot.memgpt_runtime import build_chat_orchestrator
-from opalabot.project import ProjectData, ProjectStore
+from opalabotcli.memgpt_runtime import build_chat_orchestrator
+from opalabotcli.project import ProjectData, ProjectStore
 from agenticblocks.blocks.llm.agent import AgentInput
 
 @pytest.mark.integration

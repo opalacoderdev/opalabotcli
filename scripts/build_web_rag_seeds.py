@@ -1,6 +1,6 @@
 """Build-time generator for the bundled LLM web search initial seed index.
 
-Produces ``opalabot/web_rag_seeds.json`` containing curated authoritative
+Produces ``opalabotcli/web_rag_seeds.json`` containing curated authoritative
 aggregator portals (encyclopedias, scientific preprints, world & regional news,
 LaTeX/publishing docs, software documentation, and global data portals).
 
@@ -31,9 +31,9 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from opalabot.llm_web_search import _HTMLTextAndLinksParser, canonicalize_url  # noqa: E402
+from opalabotcli.llm_web_search import _HTMLTextAndLinksParser, canonicalize_url  # noqa: E402
 
-DEFAULT_OUTPUT_PATH = ROOT / "opalabot" / "web_rag_seeds.json"
+DEFAULT_OUTPUT_PATH = ROOT / "opalabotcli" / "web_rag_seeds.json"
 MAX_SEED_INDEX_BYTES = 2 * 1024 * 1024  # 2 MB hard cap
 _LIVE_FETCH_TIMEOUT_S = 5.0
 _LIVE_FETCH_MAX_BYTES = 64 * 1024

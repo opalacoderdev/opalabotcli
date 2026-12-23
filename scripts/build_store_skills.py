@@ -6,7 +6,7 @@
 For each skill listed in assetstore_sources/skills/manifest.yaml it writes the
 skill's ATTRIBUTION.md (the credit and the upstream licence, which the MIT
 licence requires in every copy), then registers the directory with
-`assetstore.register_asset`, which writes opalabot/assetstore/skills/<id>.zip
+`assetstore.register_asset`, which writes opalabotcli/assetstore/skills/<id>.zip
 and <id>.metadata. The metadata carries the skill's description and its
 `requires`, which the store installs together with it.
 
@@ -25,8 +25,8 @@ sys.path.insert(0, ROOT)
 
 import yaml  # noqa: E402
 
-from opalabot.assetstore import register_asset, _store_dir  # noqa: E402
-from opalabot.skills import parse_skill_md, skill_error  # noqa: E402
+from opalabotcli.assetstore import register_asset, _store_dir  # noqa: E402
+from opalabotcli.skills import parse_skill_md, skill_error  # noqa: E402
 
 SOURCES = os.path.join(ROOT, "assetstore_sources", "skills")
 MANIFEST = os.path.join(SOURCES, "manifest.yaml")

@@ -13,7 +13,7 @@ import tempfile
 
 import pytest
 
-from opalabot.project import ProjectStore
+from opalabotcli.project import ProjectStore
 
 
 @pytest.fixture()
@@ -69,12 +69,12 @@ def test_model_selection_round_trips_through_the_store(store, tmp_path):
 
 @pytest.mark.asyncio
 async def test_handle_run_refuses_project_without_model(monkeypatch):
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
 
     events = []
     # Isolated from this machine's global catalog: a global default model
     # would resolve the chat's model and the turn would not reach the check.
-    monkeypatch.setattr("opalabot.models_store.get_default_model_id", lambda: "")
+    monkeypatch.setattr("opalabotcli.models_store.get_default_model_id", lambda: "")
 
     class FakeMemGPT:
         async def run(self, agent_input):  # pragma: no cover - must not be reached
@@ -106,7 +106,7 @@ async def test_handle_run_refuses_project_without_model(monkeypatch):
 @pytest.mark.asyncio
 async def test_handle_run_accepts_project_with_configured_model(monkeypatch):
     """The guard must only trigger on the unconfigured case."""
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
     from types import SimpleNamespace
 
     events = []
@@ -161,7 +161,7 @@ def test_every_project_setting_the_ui_offers_survives_sanitizing():
     on purpose: they moved to the model catalog and the project modals no longer
     offer them. `num_ctx` and `debug` stayed, so they must keep surviving a save.
     """
-    from opalabot.config import sanitize_model_params
+    from opalabotcli.config import sanitize_model_params
 
     ui_settings = {
         "num_ctx": 8192, "stream": True,
@@ -180,7 +180,7 @@ def test_every_project_setting_the_ui_offers_survives_sanitizing():
 
 def test_unknown_keys_are_still_rejected():
     """The allow-list must keep doing its job; dead keys stay out."""
-    from opalabot.config import sanitize_model_params
+    from opalabotcli.config import sanitize_model_params
 
     result = sanitize_model_params({"stream": True, "tool_role_workaround": "assistant"})
 
@@ -195,7 +195,7 @@ def test_think_is_not_a_project_setting():
     the reasoning was shown, so a project could look like thinking was off while
     the provider was reasoning on every turn.
     """
-    from opalabot.config import _MODEL_PARAMS_SCHEMA, sanitize_model_params
+    from opalabotcli.config import _MODEL_PARAMS_SCHEMA, sanitize_model_params
 
     assert "think" not in _MODEL_PARAMS_SCHEMA
     assert sanitize_model_params({"think": True, "stream": True}) == {"stream": True}
@@ -209,8 +209,8 @@ def test_ipc_project_update_sanitizes_stored_params(tmp_path, monkeypatch):
     """
     import asyncio
 
-    import opalabot.agent_stdin as stdin_mod
-    from opalabot.project import ProjectStore
+    import opalabotcli.agent_stdin as stdin_mod
+    from opalabotcli.project import ProjectStore
 
     monkeypatch.setattr(stdin_mod, "print_event", lambda *a, **k: None)
 

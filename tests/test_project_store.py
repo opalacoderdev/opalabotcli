@@ -15,7 +15,7 @@ import pytest
 import asyncio
 import uuid
 
-from opalabot.project import ProjectData, ProjectStore
+from opalabotcli.project import ProjectData, ProjectStore
 
 
 @pytest.fixture
@@ -600,7 +600,7 @@ def test_restore_transient_project_mode_never_persists_auto(initial_mode):
     project = store.load("myproj")
     project.mode = "auto"
 
-    import opalabot.agent_stdin as agent_stdin
+    import opalabotcli.agent_stdin as agent_stdin
 
     previous_project = agent_stdin.current_project
     previous_store = agent_stdin.current_store
@@ -629,8 +629,8 @@ def test_create_plan_temporary_auto_does_not_save_project_mode(monkeypatch):
     store.create(**_base_args(mode="plan"))
     project = store.load("myproj")
 
-    import opalabot.tools as tools
-    import opalabot.agent_stdin as agent_stdin
+    import opalabotcli.tools as tools
+    import opalabotcli.agent_stdin as agent_stdin
 
     async def run_approved_plan():
         raw_create_plan = getattr(tools.create_plan, "_func", None) or tools.create_plan
@@ -910,15 +910,15 @@ def test_create_initializes_shadow_git(store, tmp_path):
         project_path=str(proj_dir),
     )
     # Check that the internal shadow git directory exists.
-    git_dir = proj_dir / ".opalabot" / ".shadowgit"
+    git_dir = proj_dir / ".opalabotcli" / ".shadowgit"
     assert git_dir.exists()
     assert git_dir.is_dir()
 
 
 def test_set_project_context_loads_env_and_propagates_keys(tmp_path):
     import os
-    from opalabot.tools import set_project_context
-    from opalabot.project import ProjectData
+    from opalabotcli.tools import set_project_context
+    from opalabotcli.project import ProjectData
     
     proj_dir = tmp_path / "my_env_project"
     proj_dir.mkdir()

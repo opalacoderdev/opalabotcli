@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.ui_settings import (
+from opalabotcli.ui_settings import (
     UI_SCALE_MAX,
     UI_SCALE_MIN,
     clamp_ui_scale,
@@ -34,13 +34,13 @@ def test_clamp_ui_scale_falls_back_instead_of_shrinking():
 
 
 def test_ui_scale_defaults_to_unscaled(tmp_path, monkeypatch):
-    monkeypatch.setattr("opalabot.ui_settings._SETTINGS_PATH", tmp_path / "ui_settings.json")
+    monkeypatch.setattr("opalabotcli.ui_settings._SETTINGS_PATH", tmp_path / "ui_settings.json")
     assert load_ui_settings()["ui_scale"] == 1.0
 
 
 def test_ui_scale_survives_a_restart(tmp_path, monkeypatch):
     settings_file = tmp_path / "ui_settings.json"
-    monkeypatch.setattr("opalabot.ui_settings._SETTINGS_PATH", settings_file)
+    monkeypatch.setattr("opalabotcli.ui_settings._SETTINGS_PATH", settings_file)
     save_ui_settings({"ui_scale": 1.4})
     # Re-read from disk, as a fresh session would.
     assert load_ui_settings()["ui_scale"] == 1.4
@@ -48,7 +48,7 @@ def test_ui_scale_survives_a_restart(tmp_path, monkeypatch):
 
 
 def test_ui_scale_does_not_disturb_the_other_settings(tmp_path, monkeypatch):
-    monkeypatch.setattr("opalabot.ui_settings._SETTINGS_PATH", tmp_path / "ui_settings.json")
+    monkeypatch.setattr("opalabotcli.ui_settings._SETTINGS_PATH", tmp_path / "ui_settings.json")
     save_ui_settings({"lang": "pt-BR"})
     save_ui_settings({"ui_scale": 1.2})
     settings = load_ui_settings()

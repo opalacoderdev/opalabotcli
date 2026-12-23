@@ -11,7 +11,7 @@ import sqlite3
 
 import pytest
 
-from opalabot.project import (
+from opalabotcli.project import (
     LEGACY_MAIN_CHAT_ID,
     LEGACY_MAIN_CHAT_NAME,
     ProjectStore,

@@ -9,8 +9,8 @@ import urllib.request
 
 import pytest
 
-from opalabot import loopback_oauth as oauth
-from opalabot.loopback_oauth import OAuthAuthorizationError
+from opalabotcli import loopback_oauth as oauth
+from opalabotcli.loopback_oauth import OAuthAuthorizationError
 
 
 def test_pkce_challenge_is_the_sha256_of_the_verifier():

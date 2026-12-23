@@ -16,8 +16,8 @@ import json
 
 import pytest
 
-import opalabot.agent_stdin as agent_stdin
-import opalabot.cli_render as cli_render
+import opalabotcli.agent_stdin as agent_stdin
+import opalabotcli.cli_render as cli_render
 
 
 @pytest.fixture
@@ -133,8 +133,8 @@ def test_a_multi_select_answer_has_the_desktop_wire_format(terminal):
 
 
 def test_the_turn_hooks_install_the_shared_path(monkeypatch):
-    """`ask_question` reaches the hook through opalabot.terminal.aask."""
-    import opalabot.terminal as T
+    """`ask_question` reaches the hook through opalabotcli.terminal.aask."""
+    import opalabotcli.terminal as T
 
     restore = agent_stdin._install_turn_input_hooks(
         agent_stdin._turn_confirm_hook,
@@ -152,7 +152,7 @@ def test_an_interactive_command_runs_in_the_terminal_and_the_user_reports(termin
 
     calls = []
     monkeypatch.setattr(subprocess, "call", lambda cmd, **kw: calls.append((cmd, kw)) or 0)
-    monkeypatch.setattr("opalabot.tools.get_project_path", lambda: str(tmp_path))
+    monkeypatch.setattr("opalabotcli.tools.get_project_path", lambda: str(tmp_path))
     terminal.append("")  # accept the default, which follows the exit code
 
     answer = asyncio.run(asyncio.wait_for(
@@ -181,7 +181,7 @@ def test_a_background_command_runs_as_a_process_of_the_terminal_session(tmp_path
     """The desktop app sends it to the IDE's main terminal over HTTP; the CLI has neither."""
     import time
 
-    from opalabot import tools
+    from opalabotcli import tools
 
     monkeypatch.setattr(tools, "get_project_path", lambda: str(tmp_path))
     monkeypatch.setattr(agent_stdin, "_background_command_runner", cli_render.terminal_background_command)
@@ -189,7 +189,7 @@ def test_a_background_command_runs_as_a_process_of_the_terminal_session(tmp_path
         fn = getattr(tools.run_background_command, "_func", tools.run_background_command)
         result = asyncio.run(fn("echo started"))
         assert result.startswith("SUCCESS")
-        log = next((tmp_path / ".opalabot" / "background").glob("command-*.log"))
+        log = next((tmp_path / ".opalabotcli" / "background").glob("command-*.log"))
         for _ in range(50):
             if log.read_text().strip():
                 break

@@ -8,7 +8,7 @@ are listed with the later insert first.
 """
 import pytest
 
-from opalabot.project import ProjectStore, _conn
+from opalabotcli.project import ProjectStore, _conn
 
 
 @pytest.fixture()

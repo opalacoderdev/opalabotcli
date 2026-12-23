@@ -3,8 +3,8 @@ import subprocess
 import sys
 import yaml
 import pytest
-from opalabot.project import ProjectStore
-from opalabot.skills import active_skills
+from opalabotcli.project import ProjectStore
+from opalabotcli.skills import active_skills
 
 def test_command_line_skill_initialization(tmp_path):
     db_file = str(tmp_path / "test.db")
@@ -31,9 +31,9 @@ def test_command_line_skill_initialization(tmp_path):
     assert "command-line" not in data["skills"]
     assert "command-line" in {skill["name"] for skill in active_skills(str(proj_dir))}
     
-    # 2. Check that command-line skill files are copied under .opalabot/skills/command-line/
-    skill_manifest = proj_dir / ".opalabot" / "skills" / "command-line" / "SKILL.md"
-    skill_script = proj_dir / ".opalabot" / "skills" / "command-line" / "scripts" / "command_executor.py"
+    # 2. Check that command-line skill files are copied under .opalabotcli/skills/command-line/
+    skill_manifest = proj_dir / ".opalabotcli" / "skills" / "command-line" / "SKILL.md"
+    skill_script = proj_dir / ".opalabotcli" / "skills" / "command-line" / "scripts" / "command_executor.py"
     
     assert skill_manifest.exists()
     assert skill_script.exists()

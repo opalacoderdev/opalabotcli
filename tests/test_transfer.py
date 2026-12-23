@@ -1,4 +1,4 @@
-"""Moving monitors and connectors between machines (`opalabot/transfer.py`).
+"""Moving monitors and connectors between machines (`opalabotcli/transfer.py`).
 
 Each test exports from one data folder and imports into another, the way the
 bundle travels between two machines.
@@ -9,10 +9,10 @@ import os
 
 import pytest
 
-from opalabot import transfer, transfer_cli
-from opalabot.connectors import store as cstore
-from opalabot.monitors import store as mst
-from opalabot.project import ProjectStore
+from opalabotcli import transfer, transfer_cli
+from opalabotcli.connectors import store as cstore
+from opalabotcli.monitors import store as mst
+from opalabotcli.project import ProjectStore
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def machines(tmp_path, monkeypatch):
         home.mkdir()
 
     def use(name):
-        monkeypatch.setenv("OPALABOT_HOME", str(homes[name]))
+        monkeypatch.setenv("OPALABOTCLI_HOME", str(homes[name]))
         # The conftest pins one monitors.db for the whole test; each machine has its own.
         monkeypatch.setattr(mst, "default_db_path", lambda: str(homes[name] / "monitors.db"))
         return homes[name]
@@ -33,7 +33,7 @@ def machines(tmp_path, monkeypatch):
 
 
 def _sessions():
-    return ProjectStore(db_path=os.path.join(os.environ["OPALABOT_HOME"], "sessions.db"))
+    return ProjectStore(db_path=os.path.join(os.environ["OPALABOTCLI_HOME"], "sessions.db"))
 
 
 def _project(name, path, chats=()):
@@ -46,7 +46,7 @@ def _project(name, path, chats=()):
 
 
 def _monitor(**overrides):
-    from opalabot.monitors.spec import normalize_spec
+    from opalabotcli.monitors.spec import normalize_spec
 
     raw = {"name": "Site up", "check": {"type": "http", "url": "https://example.com/health"},
            "condition": {"type": "contains", "value": "ok"}, "action": {"type": "notify", "message": "up"},

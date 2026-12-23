@@ -3,8 +3,8 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "opalabot"
-version = "0.3.0"
+name = "opalabotcli"
+version = "0.1.0"
 description = "OpalaBot CLI: a free, open-source AI agent for the terminal - files, code, shell, web, documents and background monitors"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,14 +22,14 @@ dependencies = [
     "pydantic>=2.0.0",
     "networkx>=3.0",
     "tenacity>=8.0",
-    # MCP connectors (agenticblocks/tools/mcp_client.py, opalabot/connectors/) use the
+    # MCP connectors (agenticblocks/tools/mcp_client.py, opalabotcli/connectors/) use the
     # 2.x client API (`mcp.Client`, `mcp_types`, the OAuth client provider), verified
     # against 2.3.0. 2.x depends on httpx2, which requires Python >= 3.11 -- the
     # reason `requires-python` is 3.11.
     "mcp>=2.3.0",
     "python-dotenv>=1.0.0",
     "rich>=13.0.0",
-    # The REPL's input line (opalabot/cli_input.py): history, completion and a
+    # The REPL's input line (opalabotcli/cli_input.py): history, completion and a
     # prompt that stays open while a turn runs, on every platform -- Windows
     # has no `readline`.
     "prompt_toolkit>=3.0.43",
@@ -41,7 +41,7 @@ dependencies = [
     "litellm>=1.109.0",
     "tiktoken>=0.8.0",
     "chromadb>=0.4.0",
-    # Symbol extraction for search_code (opalabot/code_index.py). Declared here
+    # Symbol extraction for search_code (opalabotcli/code_index.py). Declared here
     # and not only in requirements.txt: a pip install without it degraded to the
     # regex path silently.
     "tree-sitter>=0.25.0",
@@ -52,7 +52,7 @@ dependencies = [
     "python-pptx>=0.6.23",
     "openpyxl>=3.1.0",
     # Reads and writes PDF annotations for the standalone PDF viewer
-    # (opalabot/pdf_annotations.py). Pinned explicitly rather than relied on
+    # (opalabotcli/pdf_annotations.py). Pinned explicitly rather than relied on
     # through pymupdf4llm: a user-facing feature should not hang off another
     # package's transitive dependency.
     "pymupdf>=1.24.0",
@@ -67,7 +67,7 @@ dependencies = [
 [project.optional-dependencies]
 embeddings = ["sentence-transformers>=3.0.0"]
 
-# The monitors' tray icon (opalabot/monitors/tray.py, tray_windows.py): Qt on
+# The monitors' tray icon (opalabotcli/monitors/tray.py, tray_windows.py): Qt on
 # macOS and Linux, WinForms through pythonnet on Windows. Without it the tray is
 # reported as unavailable and the monitors run unchanged.
 tray = [
@@ -81,17 +81,17 @@ tray = [
 "Bug Tracker" = "https://github.com/opalacoderdev/opalabot/issues"
 
 [project.scripts]
-opalabot = "opalabot.cli:main"
+opalabotcli = "opalabotcli.cli:main"
 
 [tool.hatch.build.targets.wheel]
-packages = ["opalabot", "agenticblocks"]
+packages = ["opalabotcli", "agenticblocks"]
 # Generated files that must be packaged although they are VCS-ignored
 # (hatchling drops those by default). A missing file simply does not match.
 artifacts = [
-    "opalabot/web_rag_seeds.json",
+    "opalabotcli/web_rag_seeds.json",
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
-"config.yaml" = "opalabot/config.yaml"
-"skills" = "opalabot/skills"
-"mcp_plugins" = "opalabot/assetstore/mcp_plugins"
+"config.yaml" = "opalabotcli/config.yaml"
+"skills" = "opalabotcli/skills"
+"mcp_plugins" = "opalabotcli/assetstore/mcp_plugins"

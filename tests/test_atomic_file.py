@@ -4,8 +4,8 @@ import stat
 
 import pytest
 
-from opalabot import atomic_file
-from opalabot.atomic_file import write_text_atomic
+from opalabotcli import atomic_file
+from opalabotcli.atomic_file import write_text_atomic
 
 
 def test_the_file_is_replaced_with_the_new_text(tmp_path):
@@ -23,7 +23,7 @@ def test_a_failed_write_keeps_the_old_file_and_leaves_no_temp(tmp_path, monkeypa
     def failing_replace(source, destination):
         raise OSError("disk full")
 
-    import opalabot.file_replace as file_replace
+    import opalabotcli.file_replace as file_replace
     monkeypatch.setattr(file_replace, "replace_file", failing_replace)
     with pytest.raises(OSError):
         write_text_atomic(str(target), "new")

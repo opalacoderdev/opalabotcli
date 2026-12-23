@@ -4,7 +4,7 @@ import os
 
 import pytest
 
-from opalabot import file_replace as atomic
+from opalabotcli import file_replace as atomic
 
 
 class _SharingViolation(PermissionError):

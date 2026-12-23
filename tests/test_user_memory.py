@@ -10,10 +10,10 @@ import asyncio
 
 import pytest
 
-from opalabot import memgpt_runtime as runtime
-from opalabot import user_memory
-from opalabot.project import ProjectData, ProjectStore
-from opalabot.user_memory import (
+from opalabotcli import memgpt_runtime as runtime
+from opalabotcli import user_memory
+from opalabotcli.project import ProjectData, ProjectStore
+from opalabotcli.user_memory import (
     USER_MEMORY_ENTRY_MAX_CHARS,
     USER_MEMORY_MAX_CHARS,
     UserMemoryError,
@@ -101,7 +101,7 @@ def test_projects_are_off_by_default_and_the_mode_round_trips(store, tmp_path):
 
 
 def test_an_unknown_stored_mode_reads_as_off_and_a_request_is_refused(store, tmp_path):
-    from opalabot.project import _conn
+    from opalabotcli.project import _conn
 
     _create(store, tmp_path)
     with _conn(store.db_path) as conn:
@@ -159,7 +159,7 @@ def _project(tmp_path, mode):
 
 @pytest.mark.parametrize("profile", ["detailed", "concise"])
 def test_only_projects_that_take_part_see_the_memory(store, memory, tmp_path, monkeypatch, profile):
-    import opalabot.config as config
+    import opalabotcli.config as config
 
     monkeypatch.setattr(config, "model_prompt_profile", lambda _model: profile)
     entry = memory.add("Prefers concise answers.")
@@ -174,7 +174,7 @@ def test_only_projects_that_take_part_see_the_memory(store, memory, tmp_path, mo
 
 @pytest.mark.parametrize("profile", ["detailed", "concise"])
 def test_the_memory_is_shown_only_with_the_memory_feature(store, memory, tmp_path, monkeypatch, profile):
-    import opalabot.config as config
+    import opalabotcli.config as config
 
     monkeypatch.setattr(config, "model_prompt_profile", lambda _model: profile)
     memory.add("Prefers concise answers.")
@@ -222,7 +222,7 @@ def test_subagents_receive_the_user_instructions(tmp_path):
     user_memory.write_user_instructions("Always cite sources.")
     assert "Always cite sources." in runtime.agent_instructions_blocks(str(tmp_path))
     import inspect
-    from opalabot import subagents, teams
+    from opalabotcli import subagents, teams
     assert "agent_instructions_blocks(project_path)" in inspect.getsource(subagents)
     assert "agent_instructions_blocks(project_path)" in inspect.getsource(teams)
 
@@ -231,8 +231,8 @@ def test_subagents_receive_the_user_instructions(tmp_path):
 
 @pytest.fixture
 def env(store, tmp_path, monkeypatch):
-    import opalabot.agent_stdin as agent_stdin
-    import opalabot.tools as tools_module
+    import opalabotcli.agent_stdin as agent_stdin
+    import opalabotcli.tools as tools_module
 
     project = _create(store, tmp_path)
     project.user_memory_mode = "write"
@@ -256,7 +256,7 @@ def call(tool, **arguments):
 
 
 def test_recording_asks_the_user_even_in_auto_mode_and_keeps_provenance(env, memory):
-    from opalabot.tools import append_user_memory
+    from opalabotcli.tools import append_user_memory
 
     result = call(append_user_memory, content="Prefers tables over lists.")
 
@@ -267,7 +267,7 @@ def test_recording_asks_the_user_even_in_auto_mode_and_keeps_provenance(env, mem
 
 
 def test_a_refusal_records_nothing(env, memory):
-    from opalabot.tools import append_user_memory
+    from opalabotcli.tools import append_user_memory
 
     env["answers"] = ["no"]
     assert "Execution blocked" in call(append_user_memory, content="Something.")
@@ -275,7 +275,7 @@ def test_a_refusal_records_nothing(env, memory):
 
 
 def test_plan_mode_still_records_with_the_users_approval(env, memory):
-    from opalabot.tools import append_user_memory
+    from opalabotcli.tools import append_user_memory
 
     env["project"].mode = "plan"
     call(append_user_memory, content="Plans before coding.")
@@ -285,7 +285,7 @@ def test_plan_mode_still_records_with_the_users_approval(env, memory):
 
 @pytest.mark.parametrize("mode", ["off", "read"])
 def test_a_project_that_does_not_write_is_refused_without_asking(env, memory, mode):
-    from opalabot.tools import append_user_memory, forget_user_memory
+    from opalabotcli.tools import append_user_memory, forget_user_memory
 
     env["project"].user_memory_mode = mode
     for tool, args in ((append_user_memory, {"content": "x"}), (forget_user_memory, {"entry_id": 1})):
@@ -295,7 +295,7 @@ def test_a_project_that_does_not_write_is_refused_without_asking(env, memory, mo
 
 
 def test_forgetting_asks_and_names_the_entry(env, memory):
-    from opalabot.tools import forget_user_memory
+    from opalabotcli.tools import forget_user_memory
 
     entry = memory.add("Stale fact.")
     with pytest.raises(ValueError, match="no user memory entry #999"):
@@ -308,7 +308,7 @@ def test_forgetting_asks_and_names_the_entry(env, memory):
 
 
 def test_read_core_memory_includes_the_user_memory_where_the_project_reads_it(env, memory):
-    from opalabot.tools import read_core_memory
+    from opalabotcli.tools import read_core_memory
 
     memory.add("Prefers tables.")
     assert "Prefers tables." in call(read_core_memory)

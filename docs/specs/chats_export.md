@@ -4,18 +4,18 @@ Status: implemented. Export format version **1**, device journal format
 version **1**, external agent conversation format version **1**.
 
 A mirrored project carries its conversations as files, because the database
-that holds them (`~/.opalabot/sessions.db`) is shared by every project on a
+that holds them (`~/.opalabotcli/sessions.db`) is shared by every project on a
 machine and cannot be mirrored (see [cloud_sync.md](cloud_sync.md)). Three kinds
 of file exist, and they have different writers:
 
 | File | Written by | Read by |
 | --- | --- | --- |
-| `.opalabot/session/chats.json` — the **export** | every desktop, after merging | desktops, the mobile app |
-| `.opalabot/session/devices/<device id>.json` — a **device journal** | exactly one device (the mobile app) | desktops, other devices |
-| `.opalabot/session/external/<agent>-<session>.json` — an **external agent's conversation** (§7) | the desktop the agent ran on | the mobile app |
+| `.opalabotcli/session/chats.json` — the **export** | every desktop, after merging | desktops, the mobile app |
+| `.opalabotcli/session/devices/<device id>.json` — a **device journal** | exactly one device (the mobile app) | desktops, other devices |
+| `.opalabotcli/session/external/<agent>-<session>.json` — an **external agent's conversation** (§7) | the desktop the agent ran on | the mobile app |
 
 This document is the contract between those writers. The normative sources are
-[`opalabot/cloud/chats.py`](../../opalabot/cloud/chats.py) for the desktop and
+[`opalabotcli/cloud/chats.py`](../../opalabot/cloud/chats.py) for the desktop and
 [`mobile/src/project/journal.js`](../../mobile/src/project/journal.js) and
 [`keys.js`](../../mobile/src/project/keys.js) for the app. Where this document
 and the code disagree, the code is right and this document is a bug.
@@ -112,7 +112,7 @@ also what keeps a row folded into the export from appearing twice on the phone.
 
 ### 4.1 Path
 
-`.opalabot/session/devices/` plus a file name that ends in `.json`, does not
+`.opalabotcli/session/devices/` plus a file name that ends in `.json`, does not
 start with `.`, and contains no `/` (`state.is_device_journal`). Anything else in
 that folder is not a journal.
 
@@ -203,12 +203,12 @@ desktops before there was a phone.
 A copy of one session of a coding agent that runs in a terminal (Claude Code,
 Antigravity CLI), made by the desktop where it ran when the user shares those
 conversations with the mobile app ([external_agents.md](external_agents.md)).
-Normative sources: [`opalabot/external_transcripts.py`](../../opalabot/external_transcripts.py)
+Normative sources: [`opalabotcli/external_transcripts.py`](../../opalabot/external_transcripts.py)
 and [`mobile/src/project/external.js`](../../mobile/src/project/external.js).
 
 ### 7.1 Path and writer
 
-`.opalabot/session/external/<agent>-<session>.json`, where `<agent>` is
+`.opalabotcli/session/external/<agent>-<session>.json`, where `<agent>` is
 `claude` or `antigravity` and `<session>` is the agent's session id, which
 MUST match `^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$` (anything else is refused, so
 an id cannot name a path). Exactly one writer: the desktop the agent ran on,

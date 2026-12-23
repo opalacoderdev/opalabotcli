@@ -25,7 +25,7 @@ from agenticblocks.blocks.llm.agent import AgentInput, LLMAgentBlock
 from agenticblocks.blocks.llm.memgpt_agent import MemGPTAgentBlock
 from agenticblocks.core.function_block import as_tool
 from agenticblocks.utils.tool_calls import tool_arguments_json_error
-from opalabot.litellm_compat import sanitize_agent_state, sanitize_tool_call_messages
+from opalabotcli.litellm_compat import sanitize_agent_state, sanitize_tool_call_messages
 
 CUT_ARGUMENTS = '{"path": "out.docx", "title": "The History of Rivers"'
 

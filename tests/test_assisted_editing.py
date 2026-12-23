@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from opalabot import tools
-from opalabot.config import model_edit_assist
+from opalabotcli import tools
+from opalabotcli.config import model_edit_assist
 
 
 def _raw(tool):
@@ -52,7 +52,7 @@ LATEX = (
 # ── The catalog field ─────────────────────────────────────────────────────────
 
 def _register(tmp_path, monkeypatch, model_id, **fields):
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
     models_store.add_or_update_connection(
@@ -64,7 +64,7 @@ def _register(tmp_path, monkeypatch, model_id, **fields):
 
 
 def test_the_field_is_off_by_default_and_round_trips(tmp_path, monkeypatch):
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     _register(tmp_path, monkeypatch, "ollama/small", edit_assist=True)
     models_store.add_or_update_model({"id": "ollama/big", "connection_id": "c1", "name": "big"})
@@ -78,7 +78,7 @@ def test_the_field_is_off_by_default_and_round_trips(tmp_path, monkeypatch):
 
 
 def test_the_main_agent_gets_its_own_models_setting(tmp_path, monkeypatch):
-    from opalabot.project import ProjectData
+    from opalabotcli.project import ProjectData
 
     _register(tmp_path, monkeypatch, "ollama/small", edit_assist=True)
     (tmp_path / "a.tex").write_text("x\n", encoding="utf-8")

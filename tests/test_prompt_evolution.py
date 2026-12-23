@@ -4,10 +4,10 @@ import pytest
 
 
 def _catalog(monkeypatch, entry):
-    import opalabot.models_store as store
+    import opalabotcli.models_store as store
     monkeypatch.setattr(store, "get_model", lambda _id: dict(entry))
     monkeypatch.setattr(store, "get_model_by_runtime_id", lambda _id: dict(entry))
-    monkeypatch.setattr("opalabot.tools._PROJECT_SESSION", None, raising=False)
+    monkeypatch.setattr("opalabotcli.tools._PROJECT_SESSION", None, raising=False)
 
 
 @pytest.mark.parametrize(
@@ -34,7 +34,7 @@ def _catalog(monkeypatch, entry):
     ],
 )
 def test_reasoning_effort_override_reaches_the_provider(monkeypatch, model, entry, expected):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     _catalog(monkeypatch, entry)
     kwargs = get_agent_llm_kwargs(
@@ -47,7 +47,7 @@ def test_reasoning_effort_override_reaches_the_provider(monkeypatch, model, entr
 
 
 def test_reasoning_effort_override_skips_models_that_do_not_reason(monkeypatch):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     _catalog(monkeypatch, {"supports_thinking": False, "api_base": "https://openrouter.ai/api/v1"})
     kwargs = get_agent_llm_kwargs(
@@ -60,7 +60,7 @@ def test_reasoning_effort_override_skips_models_that_do_not_reason(monkeypatch):
 
 
 def test_without_override_the_catalog_effort_still_applies(monkeypatch):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     _catalog(monkeypatch, {"supports_thinking": True, "api_base": "https://ollama.com"})
     kwargs = get_agent_llm_kwargs("orchestrator", model_override="ollama/glm-5.3:cloud")

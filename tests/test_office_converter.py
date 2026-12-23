@@ -11,12 +11,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from opalabot import office_converter
+from opalabotcli import office_converter
 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     return tmp_path / "home"
 
 
@@ -170,8 +170,8 @@ def test_target_formats_follow_the_document_family():
 
 def test_discovery_prefers_find_tool(monkeypatch):
     monkeypatch.setattr(office_converter.sys, "platform", "linux")
-    monkeypatch.setattr(office_converter, "find_tool", lambda name: "/home/u/.opalabot/bin/soffice")
-    assert office_converter.get_soffice_path() == "/home/u/.opalabot/bin/soffice"
+    monkeypatch.setattr(office_converter, "find_tool", lambda name: "/home/u/.opalabotcli/bin/soffice")
+    assert office_converter.get_soffice_path() == "/home/u/.opalabotcli/bin/soffice"
 
 
 def test_discovery_on_windows_uses_the_console_launcher_next_to_soffice_exe(monkeypatch, tmp_path):
@@ -219,7 +219,7 @@ def test_discovery_reports_none_when_nothing_is_installed(monkeypatch):
 # ── the agent tool ───────────────────────────────────────────────────────────
 
 def test_agent_tool_is_a_gated_workspace_action():
-    from opalabot import tools
+    from opalabotcli import tools
 
     assert tools.convert_office_document in tools.get_workspace_action_tools()
     # Not safe: blocked in plan mode and asks the user in edit mode.

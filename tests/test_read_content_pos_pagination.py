@@ -13,7 +13,7 @@ import asyncio
 
 import pytest
 
-from opalabot import token_usage, tools
+from opalabotcli import token_usage, tools
 
 
 def _read_content_pos(path, start_pos, end_pos):

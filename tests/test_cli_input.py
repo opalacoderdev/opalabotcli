@@ -15,10 +15,10 @@ from prompt_toolkit.document import Document
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
-import opalabot.terminal as T
-from opalabot import agent_stdin, cli, cli_input, cli_render
-from opalabot.cli_commands import REPLState
-from opalabot.project import ProjectStore
+import opalabotcli.terminal as T
+from opalabotcli import agent_stdin, cli, cli_input, cli_render
+from opalabotcli.cli_commands import REPLState
+from opalabotcli.project import ProjectStore
 
 
 class Controls(cli_input.ReplControls):
@@ -275,7 +275,7 @@ def test_the_readline_history_is_imported_once(tmp_path):
 
 @pytest.fixture
 def repl(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     store = ProjectStore(db_path=str(tmp_path / "s.db"))
     project = store.create(name="p", mode="auto", model="m", project_name="P", project_path=str(tmp_path))
     store.create_chat("p", "c1", "Chat 1")

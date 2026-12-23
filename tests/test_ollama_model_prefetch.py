@@ -19,8 +19,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot import ollama_manager
-from opalabot.project import ProjectStore
+from opalabotcli import ollama_manager
+from opalabotcli.project import ProjectStore
 
 
 def _wait_until(predicate, timeout=5.0):

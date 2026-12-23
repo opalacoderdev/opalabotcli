@@ -1,7 +1,7 @@
-"""Tests for opalabot.chat_meta_params."""
+"""Tests for opalabotcli.chat_meta_params."""
 
 import pytest
-from opalabot.chat_meta_params import parse_meta_params, apply_meta_params
+from opalabotcli.chat_meta_params import parse_meta_params, apply_meta_params
 
 
 # ── parse_meta_params ────────────────────────────────────────────────────────

@@ -16,9 +16,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from opalabot.memgpt_runtime import build_chat_orchestrator
-from opalabot.project import ProjectData
-from opalabot.prompt_profiles import (
+from opalabotcli.memgpt_runtime import build_chat_orchestrator
+from opalabotcli.project import ProjectData
+from opalabotcli.prompt_profiles import (
     BASE_TOKENS,
     BASELINE_SHARE,
     DEFAULT_FEATURES,
@@ -66,7 +66,7 @@ def _worst_case_project(tmp_path, mode="auto"):
 
 
 def _model(monkeypatch, profile, features):
-    import opalabot.config as config
+    import opalabotcli.config as config
     monkeypatch.setattr(config, "model_prompt_profile", lambda _model: profile)
     monkeypatch.setattr(config, "model_prompt_features", lambda _model: list(features))
 
@@ -91,7 +91,7 @@ def _answer(content):
 
 
 def _skill_body():
-    from opalabot.skills import parse_skill_md
+    from opalabotcli.skills import parse_skill_md
     return parse_skill_md(os.path.dirname(_ORCHESTRATOR_SKILL))["body"]
 
 
@@ -362,7 +362,7 @@ def test_the_framework_can_list_tool_names_without_restating_descriptions():
 # --- catalog and CLI --------------------------------------------------------
 
 def test_the_catalog_keeps_the_selected_features():
-    from opalabot.models_store import _model_extra_json, normalize_model_entry
+    from opalabotcli.models_store import _model_extra_json, normalize_model_entry
 
     entry = normalize_model_entry({
         "id": "ollama/x", "name": "x", "prompt_profile": "concise",
@@ -378,7 +378,7 @@ def test_the_catalog_keeps_the_selected_features():
 
 
 def test_the_cli_reads_a_feature_list():
-    from opalabot.cli_catalog import ArgumentError, _coerce
+    from opalabotcli.cli_catalog import ArgumentError, _coerce
 
     assert _coerce("prompt_features", "read,web", "prompt_features") == ["web", "read"]
     assert _coerce("prompt_features", "none", "prompt_features") == []
@@ -433,7 +433,7 @@ def test_the_request_fits_the_minimum_of_the_selection(tmp_path, monkeypatch, pr
 # --- the note on features that are switched off ------------------------------
 
 def test_every_group_says_what_it_offers():
-    from opalabot.prompt_profiles import FEATURE_OFFERS
+    from opalabotcli.prompt_profiles import FEATURE_OFFERS
     assert set(FEATURE_OFFERS) == set(FEATURE_IDS)
 
 
@@ -488,7 +488,7 @@ def test_both_profiles_forbid_claiming_an_action_no_tool_result_shows(tmp_path, 
 @pytest.mark.parametrize("profile", PROFILE_NAMES)
 @pytest.mark.parametrize("mode", ["auto", "edit"])
 def test_the_mode_line_names_file_edits_and_commands_only_when_held(profile, mode):
-    from opalabot.prompt_profiles import get_profile
+    from opalabotcli.prompt_profiles import get_profile
     line = get_profile(profile)["mode_instructions"]
     assert "file edits" not in line(mode, ["web", "ask"]) and "commands" not in line(mode, ["web", "ask"])
     assert "(commands)" in line(mode, DEFAULT_FEATURES)

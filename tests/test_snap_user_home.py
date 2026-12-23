@@ -13,19 +13,19 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot import config
+from opalabotcli import config
 
 
 @pytest.fixture
 def snap_env(monkeypatch, tmp_path):
     real_home = tmp_path / "real-home"
     real_home.mkdir()
-    revision_home = tmp_path / "real-home" / "snap" / "opalabot" / "48"
+    revision_home = tmp_path / "real-home" / "snap" / "opalabotcli" / "48"
     revision_home.mkdir(parents=True)
-    monkeypatch.setenv("SNAP_NAME", "opalabot")
+    monkeypatch.setenv("SNAP_NAME", "opalabotcli")
     monkeypatch.setenv("SNAP_REAL_HOME", str(real_home))
     monkeypatch.setenv("HOME", str(revision_home))
-    monkeypatch.setenv("OPALABOT_HOME", str(revision_home / ".opalabot"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(revision_home / ".opalabotcli"))
     return real_home
 
 
@@ -46,12 +46,12 @@ def test_user_home_is_plain_home_outside_snap(monkeypatch, tmp_path):
 
 
 def test_the_home_directory_itself_is_refused_as_a_project_folder_under_snap(snap_env, monkeypatch):
-    """The `home` plug allows files in `~` but not `~/.opalabot`.
+    """The `home` plug allows files in `~` but not `~/.opalabotcli`.
 
-    Stands in for the AppArmor denial by making `.opalabot` unwritable to
+    Stands in for the AppArmor denial by making `.opalabotcli` unwritable to
     creation (a regular file in its place); the hint must name the snap rule.
     """
-    (snap_env / ".opalabot").write_text("")
+    (snap_env / ".opalabotcli").write_text("")
 
     message = config.project_dir_error(str(snap_env))
 

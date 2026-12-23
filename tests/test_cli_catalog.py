@@ -12,10 +12,10 @@ import asyncio
 
 import pytest
 
-from opalabot import models_store
-from opalabot.cli_catalog import ArgumentError, parse_pairs, _CONNECTION_FIELDS, _CONNECTION_ALIASES, _MODEL_FIELDS, _MODEL_ALIASES
-from opalabot.cli_commands import REPLState, _registry
-from opalabot.project import ProjectStore
+from opalabotcli import models_store
+from opalabotcli.cli_catalog import ArgumentError, parse_pairs, _CONNECTION_FIELDS, _CONNECTION_ALIASES, _MODEL_FIELDS, _MODEL_ALIASES
+from opalabotcli.cli_commands import REPLState, _registry
+from opalabotcli.project import ProjectStore
 
 
 @pytest.fixture
@@ -227,7 +227,7 @@ def test_the_registered_model_resolves_to_real_run_kwargs(catalog, state, monkey
     Without a catalog entry this returns no api_base and no key, and the run
     reaches the provider unauthenticated.
     """
-    from opalabot import config as config_mod
+    from opalabotcli import config as config_mod
 
     run(state, '/providers add id=c label="L" provider=ollama api_base=http://h/v1 api_key=K')
     run(state, "/models add name=gemma4 connection=c supports_thinking=true temperature=0.35")
@@ -301,7 +301,7 @@ def test_a_slash_command_works_as_a_one_shot_run(catalog, tmp_path, monkeypatch)
     """
     import types
 
-    from opalabot import cli
+    from opalabotcli import cli
 
     store = ProjectStore(db_path=str(tmp_path / "s.db"))
     project = store.create(
@@ -324,7 +324,7 @@ def test_a_slash_command_works_as_a_one_shot_run(catalog, tmp_path, monkeypatch)
 def test_an_unknown_one_shot_command_fails_loudly(tmp_path):
     import types
 
-    from opalabot import cli
+    from opalabotcli import cli
 
     store = ProjectStore(db_path=str(tmp_path / "s.db"))
     project = store.create(
@@ -506,7 +506,7 @@ def test_removing_by_the_short_commands(catalog, state):
 def test_a_legacy_profile_name_is_refused_with_the_current_ones(catalog, state):
     """The profiles are detailed and concise; full/light/tiny/alacarte name the
     catalogs of earlier versions, which are migrated, not values to set."""
-    from opalabot.cli_catalog import ArgumentError, _coerce
+    from opalabotcli.cli_catalog import ArgumentError, _coerce
 
     for legacy in ("full", "light", "tiny", "alacarte"):
         with pytest.raises(ArgumentError, match="detailed, concise"):

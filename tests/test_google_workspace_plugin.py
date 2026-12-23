@@ -13,7 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 import pytest
 
-from opalabot.assetstore import list_assets
+from opalabotcli.assetstore import list_assets
 
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN_DIR = ROOT / "assetstore_sources" / "mcp_plugins" / "google_workspace_mcp"

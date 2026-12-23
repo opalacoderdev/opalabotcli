@@ -205,7 +205,9 @@ where to configure one; it never falls back to another model.
   `~/.opalabot`, read-only on the source. Writing a shared home is refused: the
   catalog format will evolve here and must not break OpalaBot desktop.
 - `opalabotcli --version --json`: version and the contract version it
-  implements; the GUI checks it at start.
+  implements, `{"name": "opalabotcli", "version": "0.1.0", "contract": "0.1"}`;
+  the GUI checks it at start. This document is contract version 0.1; a change
+  a GUI must know about raises it (`opalabotcli.CONTRACT_VERSION`).
 - The identifiers of OpalaBot can be taken over later, if the experiment is
   adopted.
 

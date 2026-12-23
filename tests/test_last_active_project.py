@@ -16,7 +16,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.ui_settings import load_ui_settings
+from opalabotcli.ui_settings import load_ui_settings
 
 
 def _capture(server):
@@ -37,9 +37,9 @@ def _free_port():
 
 
 def test_legacy_import_runs_once_and_never_overwrites(tmp_path, monkeypatch):
-    from opalabot.ui_settings import load_client_prefs, update_client_prefs
+    from opalabotcli.ui_settings import load_client_prefs, update_client_prefs
 
-    monkeypatch.setattr("opalabot.ui_settings._SETTINGS_PATH", tmp_path / "ui_settings.json")
+    monkeypatch.setattr("opalabotcli.ui_settings._SETTINGS_PATH", tmp_path / "ui_settings.json")
     update_client_prefs({"theme": "dark"})
 
     assert update_client_prefs(
@@ -58,9 +58,9 @@ def test_legacy_import_runs_once_and_never_overwrites(tmp_path, monkeypatch):
 
 
 def test_legacy_import_keeps_a_recorded_last_project(tmp_path, monkeypatch):
-    from opalabot.ui_settings import save_ui_settings, update_client_prefs
+    from opalabotcli.ui_settings import save_ui_settings, update_client_prefs
 
-    monkeypatch.setattr("opalabot.ui_settings._SETTINGS_PATH", tmp_path / "ui_settings.json")
+    monkeypatch.setattr("opalabotcli.ui_settings._SETTINGS_PATH", tmp_path / "ui_settings.json")
     save_ui_settings({"last_active_project": "current"})
     update_client_prefs({"lastActiveProject": "older"}, legacy_import=True)
     assert load_ui_settings()["last_active_project"] == "current"

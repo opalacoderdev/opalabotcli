@@ -14,7 +14,7 @@ import threading
 
 import pytest
 
-from opalabot.agent_stdin import _run_off_loop
+from opalabotcli.agent_stdin import _run_off_loop
 
 
 @pytest.mark.asyncio

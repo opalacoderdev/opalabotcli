@@ -8,9 +8,9 @@ import tempfile
 import pytest
 
 
-from opalabot.cli_commands import REPLState, _registry
-from opalabot.project import ProjectStore
-from opalabot.memgpt_runtime import resolve_skill_model
+from opalabotcli.cli_commands import REPLState, _registry
+from opalabotcli.project import ProjectStore
+from opalabotcli.memgpt_runtime import resolve_skill_model
 
 
 def _state(tmp_path):
@@ -57,7 +57,7 @@ def test_clear_preserves_models(tmp_path):
     asyncio.run(_registry.dispatch(state, "/set-main-model", ["ollama/m1"]))
     asyncio.run(_registry.dispatch(state, "/set-worker-model", ["gemini/a1"]))
     # Patch confirm to auto-yes
-    import opalabot.terminal as T
+    import opalabotcli.terminal as T
     orig = T.confirm
     T.confirm = lambda *a, **k: True
     try:
@@ -178,8 +178,8 @@ def test_commit_and_undo_commands(tmp_path):
     assert res == "continue"
     
     # Verify the file is now tracked/committed (i.e. git has no untracked files)
-    from opalabot.vcs import get_vcs_strategy
-    from opalabot.config import get_git_strategy
+    from opalabotcli.vcs import get_vcs_strategy
+    from opalabotcli.config import get_git_strategy
     vcs = get_vcs_strategy(get_git_strategy(), state.project.project_path)
     
     # We should be able to run "/undo"

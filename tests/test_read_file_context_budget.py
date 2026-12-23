@@ -10,7 +10,7 @@ import asyncio
 
 import pytest
 
-from opalabot import token_usage, tools
+from opalabotcli import token_usage, tools
 
 
 def _read_file(path):

@@ -17,9 +17,9 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from opalabot import agent_stdin
-from opalabot.cli_commands import _registry
-from opalabot.prompt_surface import (
+from opalabotcli import agent_stdin
+from opalabotcli.cli_commands import _registry
+from opalabotcli.prompt_surface import (
     body_for_surface,
     cli_only_command_names,
     strip_items,

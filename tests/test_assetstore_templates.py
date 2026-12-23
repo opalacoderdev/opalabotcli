@@ -13,7 +13,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 
-from opalabot.assetstore import (
+from opalabotcli.assetstore import (
     VALID_TYPES,
     install_asset,
     list_assets,
@@ -40,7 +40,7 @@ def _write_zip(path: Path, entries: dict[str, str]) -> None:
 @pytest.fixture
 def template(tmp_path, monkeypatch):
     """Publish a template into an isolated store and return its metadata."""
-    import opalabot.assetstore as store
+    import opalabotcli.assetstore as store
 
     store_dir = tmp_path / "store" / "templates"
     store_dir.mkdir(parents=True)
@@ -149,11 +149,11 @@ def test_entry_escaping_the_project_is_rejected(tmp_path, monkeypatch, template)
 
 def test_package_store_templates_are_discovered_when_repo_root_absent(tmp_path, monkeypatch):
     """When running from a package where repo root templates/ is missing, templates under _STORE_ROOT/templates load."""
-    import opalabot.assetstore as store
+    import opalabotcli.assetstore as store
 
-    pkg_templates_dir = tmp_path / "opalabot" / "assetstore" / "templates"
+    pkg_templates_dir = tmp_path / "opalabotcli" / "assetstore" / "templates"
     pkg_templates_dir.mkdir(parents=True)
-    monkeypatch.setattr(store, "_STORE_ROOT", tmp_path / "opalabot" / "assetstore")
+    monkeypatch.setattr(store, "_STORE_ROOT", tmp_path / "opalabotcli" / "assetstore")
     monkeypatch.setattr(store, "_REPO_ROOT", tmp_path / "site-packages")
 
     (pkg_templates_dir / "packaged-template.yaml").write_text(SIDECAR, encoding="utf-8")

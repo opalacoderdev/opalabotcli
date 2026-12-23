@@ -131,7 +131,7 @@ def turn_metrics(db_path: str) -> dict:
 
 def run_task(task: dict, model: str, base: str, timeout_override: int | None) -> dict:
     sys.path.insert(0, ROOT)
-    from opalabot.project import ProjectStore
+    from opalabotcli.project import ProjectStore
 
     workdir = fresh_copy(task, base)
     db_path = os.path.join(base, task["id"], "sessions.db")

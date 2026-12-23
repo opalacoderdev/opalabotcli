@@ -8,9 +8,9 @@ from unittest.mock import AsyncMock
 import pytest
 
 from agenticblocks.blocks.llm.tokens import count_text_tokens
-from opalabot import thought_context as tc
-from opalabot.project import ProjectStore
-from opalabot.ui_settings import clamp_thought_context_tokens
+from opalabotcli import thought_context as tc
+from opalabotcli.project import ProjectStore
+from opalabotcli.ui_settings import clamp_thought_context_tokens
 
 
 def test_text_tokens_are_counted_and_empty_text_is_zero():
@@ -119,7 +119,7 @@ async def test_a_summary_that_never_fits_fails_instead_of_being_cut(monkeypatch)
 
 
 def test_recorded_reasoning_is_never_discarded_and_carries_its_token_count(monkeypatch):
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
 
     chunks = []
     events = []

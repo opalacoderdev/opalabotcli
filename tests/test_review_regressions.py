@@ -10,14 +10,14 @@ import pytest
 
 @pytest.mark.parametrize("command", ["pwd", "echo ok ; touch marker", "find . -delete", "echo $(touch marker)"])
 def test_plan_blocks_all_shell_even_with_remembered_permission(monkeypatch, command):
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
     monkeypatch.setattr(tools, "_PROJECT_SESSION", SimpleNamespace(mode="plan", results={"allowed_tools": ["run_command"]}))
     monkeypatch.setattr(tools.subprocess, "run", lambda *a, **kw: pytest.fail("Shell must not execute in plan mode"))
     assert "Execution blocked" in asyncio.run(tools.run_command._func(command))
 
 
 def test_plan_blocks_remembered_file_write_but_allows_persistent_memory(tmp_path, monkeypatch):
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
     saved = []
     project = SimpleNamespace(mode="plan", results={"allowed_tools": ["write_file"]}, use_shared_memory=True, core_memory="")
     monkeypatch.setattr(tools, "_PROJECT_SESSION", project)
@@ -30,10 +30,10 @@ def test_plan_blocks_remembered_file_write_but_allows_persistent_memory(tmp_path
 
 
 def test_plan_catalog_changes_only_after_explicit_approval(tmp_path, monkeypatch):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
-    from opalabot.project import ProjectData
-    import opalabot.tools as tools
-    import opalabot.agent_stdin as bridge
+    from opalabotcli.memgpt_runtime import build_chat_orchestrator
+    from opalabotcli.project import ProjectData
+    import opalabotcli.tools as tools
+    import opalabotcli.agent_stdin as bridge
     project = ProjectData(name="review", project_path=str(tmp_path), mode="plan", model="ollama/test")
     agent = build_chat_orchestrator(project)
     names = {tool.name for tool in agent.tools}
@@ -57,8 +57,8 @@ def test_plan_catalog_changes_only_after_explicit_approval(tmp_path, monkeypatch
 
 @pytest.mark.parametrize("outcome", ["timeout", "cancel", "no"])
 def test_unapproved_plan_never_enables_execution(monkeypatch, outcome):
-    import opalabot.tools as tools
-    import opalabot.agent_stdin as bridge
+    import opalabotcli.tools as tools
+    import opalabotcli.agent_stdin as bridge
     project = SimpleNamespace(mode="plan", results={}, plan_text="")
     monkeypatch.setattr(tools, "_PROJECT_SESSION", project)
     records = []

@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 import pytest
 
-from opalabot.assetstore import list_assets
-from opalabot.skills import discover_skills, parse_skill_md
+from opalabotcli.assetstore import list_assets
+from opalabotcli.skills import discover_skills, parse_skill_md
 
 _script_path = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),

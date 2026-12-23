@@ -4,7 +4,7 @@ The main agent does the user's task, so it holds the workspace action tools --
 file writes *and* command execution -- under both policies (PROJECT_DESIGN
 2.23). The policy decides only how much auxiliary work it hands to helpers
 through `run_skill`, and that is a block of its prompt. It is a per-model catalog
-field (`opalabot/models_store.py`) resolved by `config.model_orchestrator_policy`,
+field (`opalabotcli/models_store.py`) resolved by `config.model_orchestrator_policy`,
 deliberately separate from `prompt_profile`: "concise prompt + delegate" has to
 remain expressible.
 
@@ -15,8 +15,8 @@ gate, independently of the policy.
 
 import pytest
 
-from opalabot.memgpt_runtime import build_chat_orchestrator
-from opalabot.project import ProjectData
+from opalabotcli.memgpt_runtime import build_chat_orchestrator
+from opalabotcli.project import ProjectData
 
 
 WRITE_TOOLS = {
@@ -45,7 +45,7 @@ EXEC_TOOLS = {
 @pytest.fixture(autouse=True)
 def _restore_terminal_flag():
     """Keep the global terminal-access flag from leaking between tests."""
-    from opalabot import tools
+    from opalabotcli import tools
 
     original = (tools._ORCHESTRATOR_TOOLS, tools._ORCHESTRATOR_PLANNING)
     yield
@@ -57,8 +57,8 @@ def _catalog(tmp_path, monkeypatch, model_id, **fields):
 
     The model holds every feature unless *fields* says otherwise: these tests
     are about the policy, not about which tools a selection grants."""
-    from opalabot import models_store
-    from opalabot.prompt_profiles import FEATURE_IDS
+    from opalabotcli import models_store
+    from opalabotcli.prompt_profiles import FEATURE_IDS
 
     fields.setdefault("prompt_features", list(FEATURE_IDS))
 
@@ -94,7 +94,7 @@ def test_direct_orchestrator_can_create_a_file(tmp_path, monkeypatch):
 
 def test_unregistered_model_defaults_to_direct_with_write_file(tmp_path, monkeypatch):
     """A model absent from the catalog keeps the shipped behavior, plus write_file."""
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
     project = ProjectData(
@@ -142,7 +142,7 @@ def test_plan_mode_withholds_writes_under_every_policy(tmp_path, monkeypatch, po
 def test_the_main_agent_holds_the_whole_action_set(tmp_path, monkeypatch):
     """Composed from `tools.get_workspace_action_tools()`, asserted as a set
     identity so a tool added there can never silently skip the main agent."""
-    from opalabot.tools import get_workspace_action_tools
+    from opalabotcli.tools import get_workspace_action_tools
 
     project = _catalog(tmp_path, monkeypatch, "ollama/m", orchestrator_policy="delegate")
     action_names = {t.name for t in get_workspace_action_tools()}
@@ -166,7 +166,7 @@ def test_execution_tools_stay_unsafe_for_the_orchestrator(tmp_path, tool_name, a
     """
     import asyncio
     from types import SimpleNamespace
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
 
     tools.set_project_context(SimpleNamespace(project_path=str(tmp_path), mode="plan"))
     tool = getattr(tools, tool_name)
@@ -181,7 +181,7 @@ def test_execution_tools_stay_unsafe_for_the_orchestrator(tmp_path, tool_name, a
 @pytest.mark.parametrize("policy", ["direct", "delegate"])
 def test_main_agent_is_told_to_convert_documents_itself(tmp_path, monkeypatch, policy):
     """Guidance must name a route this caller can take (PROJECT_DESIGN 2.6)."""
-    from opalabot.tools import _binary_read_error
+    from opalabotcli.tools import _binary_read_error
 
     project = _catalog(tmp_path, monkeypatch, "ollama/m", orchestrator_policy=policy)
     build_chat_orchestrator(project, None)
@@ -193,7 +193,7 @@ def test_main_agent_is_told_to_convert_documents_itself(tmp_path, monkeypatch, p
 
 def test_main_agent_in_plan_mode_is_not_sent_to_a_skill(tmp_path, monkeypatch):
     """In plan mode commands and helpers are both blocked: asking is the route."""
-    from opalabot.tools import _binary_read_error
+    from opalabotcli.tools import _binary_read_error
 
     project = _catalog(tmp_path, monkeypatch, "ollama/m")
     project.mode = "plan"
@@ -206,7 +206,7 @@ def test_main_agent_in_plan_mode_is_not_sent_to_a_skill(tmp_path, monkeypatch):
 
 def test_helper_advice_ignores_the_main_agent_mode(tmp_path, monkeypatch):
     """A helper always has run_command, whatever the main agent holds now."""
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
 
     project = _catalog(tmp_path, monkeypatch, "ollama/m")
     project.mode = "plan"
@@ -247,8 +247,8 @@ def test_concise_profile_still_writes_directly_by_default(tmp_path, monkeypatch)
 # ── The orchestrator's body ─────────────────────────────────────────────────
 
 def _orchestrator_skill_dir():
-    from opalabot.memgpt_runtime import CHAT_ORCHESTRATOR_SKILL
-    from opalabot.skills import find_skill_dir
+    from opalabotcli.memgpt_runtime import CHAT_ORCHESTRATOR_SKILL
+    from opalabotcli.skills import find_skill_dir
 
     skill_dir = find_skill_dir(CHAT_ORCHESTRATOR_SKILL, "")
     assert skill_dir, "chat-orchestrator skill must be discoverable"
@@ -304,7 +304,7 @@ def test_no_orchestrator_prompt_mentions_the_removed_jpt_format(
 
 def test_fallback_body_makes_the_main_agent_do_the_task(monkeypatch):
     """The no-SKILL.md safety net describes the same roles as the bundled body."""
-    import opalabot.memgpt_runtime as runtime
+    import opalabotcli.memgpt_runtime as runtime
 
     monkeypatch.setattr(runtime, "find_skill_dir", lambda *a, **k: None)
 
@@ -330,7 +330,7 @@ def test_building_the_orchestrator_records_the_tools_its_groups_grant(tmp_path, 
     Recorded: gpt-oss with the default groups plus "read" was told by read_file
     to "use 'write_file'", which it did not hold.
     """
-    from opalabot import tools
+    from opalabotcli import tools
 
     project = _catalog(
         tmp_path, monkeypatch, "ollama/small",

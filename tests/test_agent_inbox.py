@@ -357,8 +357,8 @@ def test_a_block_without_an_inbox_is_unchanged():
 @pytest.fixture
 def opalabot_turn(tmp_path, monkeypatch):
     """A running orchestrator turn with an inbox open, plus the events it emits."""
-    from opalabot import agent_stdin
-    from opalabot.project import ProjectStore
+    from opalabotcli import agent_stdin
+    from opalabotcli.project import ProjectStore
 
     store = ProjectStore(db_path=str(tmp_path / "projects.db"))
     store.create(
@@ -396,7 +396,7 @@ def opalabot_turn(tmp_path, monkeypatch):
 
 
 def test_submitting_without_a_running_turn_is_refused(monkeypatch):
-    from opalabot import agent_stdin
+    from opalabotcli import agent_stdin
 
     monkeypatch.setattr(agent_stdin, "_active_inbox", None)
     with pytest.raises(InboxClosedError):

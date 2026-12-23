@@ -1,6 +1,6 @@
 """OpalaBot CLI entry point for a source checkout: python main.py [options]
 
-An installed package runs the same `opalabot.cli:main` through its console script.
+An installed package runs the same `opalabotcli.cli:main` through its console script.
 """
 import io
 import os
@@ -28,7 +28,7 @@ def _ensure_utf8_stream(stream):
 sys.stdout = _ensure_utf8_stream(sys.stdout)
 sys.stderr = _ensure_utf8_stream(sys.stderr)
 
-from opalabot.cli import main  # noqa: E402
+from opalabotcli.cli import main  # noqa: E402
 
 if __name__ == "__main__":
     main()

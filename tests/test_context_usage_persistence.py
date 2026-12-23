@@ -17,8 +17,8 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from opalabot import token_usage
-from opalabot.project import ProjectStore
+from opalabotcli import token_usage
+from opalabotcli.project import ProjectStore
 
 
 def _store_with_project(tmp_path):
@@ -141,7 +141,7 @@ def test_a_branched_chat_starts_unmeasured(tmp_path):
 # ---------------------------------------------------------------------------
 
 def test_a_turn_persists_its_measurement_for_the_chat_it_ran_in(tmp_path, monkeypatch):
-    from opalabot import agent_stdin
+    from opalabotcli import agent_stdin
 
     store, project = _store_with_project(tmp_path)
     chat_id = project.current_chat_id
@@ -169,7 +169,7 @@ async def test_a_real_turn_writes_the_measurement_to_the_database(tmp_path, monk
     that the turn's ``finally`` block reaches it with the scope still bound to
     the chat that ran.
     """
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
     from agenticblocks.runtime.state import TokenUsage
 
     store, project = _store_with_project(tmp_path)
@@ -222,7 +222,7 @@ def test_occupancy_is_derived_from_the_saved_working_state(tmp_path):
     orchestrator will restore is what fills the window, so counting it beats
     reporting nothing and letting the panel estimate over the visible bubbles.
     """
-    from opalabot.memgpt_runtime import derive_context_usage_from_state
+    from opalabotcli.memgpt_runtime import derive_context_usage_from_state
 
     store, project = _store_with_project(tmp_path)
     store.save_chat_agent_state("proj", project.current_chat_id, {
@@ -243,7 +243,7 @@ def test_occupancy_is_derived_from_the_saved_working_state(tmp_path):
 
 
 def test_a_chat_that_never_ran_derives_nothing(tmp_path):
-    from opalabot.memgpt_runtime import derive_context_usage_from_state
+    from opalabotcli.memgpt_runtime import derive_context_usage_from_state
 
     store, project = _store_with_project(tmp_path)
 
@@ -252,7 +252,7 @@ def test_a_chat_that_never_ran_derives_nothing(tmp_path):
 
 def test_the_derived_count_includes_the_system_prompt(tmp_path):
     """The prompt is most of a short chat's window, and all of an empty one's."""
-    from opalabot.memgpt_runtime import (
+    from opalabotcli.memgpt_runtime import (
         chat_orchestrator_system_prompt, derive_context_usage_from_state,
     )
 
@@ -277,8 +277,8 @@ def test_rendering_the_system_prompt_does_not_rescope_the_global_tools(tmp_path)
     prompt renderer must not, or opening a chat while another project's turn is
     running would send that turn's writes to the wrong directory.
     """
-    from opalabot import tools
-    from opalabot.memgpt_runtime import chat_orchestrator_system_prompt
+    from opalabotcli import tools
+    from opalabotcli.memgpt_runtime import chat_orchestrator_system_prompt
 
     store, project = _store_with_project(tmp_path)
     before = tools.get_project_path()
@@ -289,7 +289,7 @@ def test_rendering_the_system_prompt_does_not_rescope_the_global_tools(tmp_path)
 
 
 def test_a_turn_without_a_measurement_keeps_the_previous_one(tmp_path, monkeypatch):
-    from opalabot import agent_stdin
+    from opalabotcli import agent_stdin
 
     store, project = _store_with_project(tmp_path)
     chat_id = project.current_chat_id
@@ -317,7 +317,7 @@ def _catalog_windows(monkeypatch, windows: dict):
     "Auto" resolves to unknown, as it does for an entry the provider never
     reported a window for, so nothing here reaches the network.
     """
-    from opalabot import config
+    from opalabotcli import config
 
     monkeypatch.setattr(config, "model_num_ctx", lambda model: windows.get(str(model or "")))
     monkeypatch.setattr(config, "auto_num_ctx", lambda *a, **k: (None, "unknown"))
@@ -325,7 +325,7 @@ def _catalog_windows(monkeypatch, windows: dict):
 
 def test_the_chat_window_follows_the_agent_window_override(tmp_path, monkeypatch):
     """``max_context_tokens`` is what the orchestrator evicts against, when set."""
-    from opalabot.memgpt_runtime import chat_context_window
+    from opalabotcli.memgpt_runtime import chat_context_window
 
     _catalog_windows(monkeypatch, {"fake/model": 128_000})
     _store, project = _store_with_project(tmp_path)
@@ -340,8 +340,8 @@ def test_the_chat_window_reads_this_projects_settings_not_the_loaded_session(tmp
     ``resolve_effective_num_ctx`` reads the project session the file tools are
     bound to, which is whichever project ran last, not the one asked about.
     """
-    from opalabot import tools
-    from opalabot.memgpt_runtime import chat_context_window, derive_context_usage_from_state
+    from opalabotcli import tools
+    from opalabotcli.memgpt_runtime import chat_context_window, derive_context_usage_from_state
 
     _catalog_windows(monkeypatch, {"fake/model": 128_000})
     store, project = _store_with_project(tmp_path)

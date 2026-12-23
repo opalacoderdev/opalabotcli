@@ -17,7 +17,7 @@ from unittest.mock import patch
 
 import pytest
 
-from opalabot import config, context_discovery, models_store, token_usage, tools
+from opalabotcli import config, context_discovery, models_store, token_usage, tools
 
 
 class _Transport:
@@ -211,8 +211,8 @@ def test_discovered_window_is_not_sent_to_the_provider(catalog, monkeypatch):
         worker_model_params={}, api_base=None, worker_api_base=None,
         api_key=None, worker_api_key=None,
     )
-    with patch("opalabot.ui_settings.load_ui_settings", return_value={}):
-        with patch("opalabot.tools._PROJECT_SESSION", session):
+    with patch("opalabotcli.ui_settings.load_ui_settings", return_value={}):
+        with patch("opalabotcli.tools._PROJECT_SESSION", session):
             kwargs = config.get_agent_llm_kwargs("memgpt")
             window = config.resolve_effective_num_ctx("memgpt")
     assert "discovered_num_ctx" not in kwargs
@@ -232,8 +232,8 @@ def _session(model, **overrides):
 def test_hosted_model_without_a_reported_window_is_unknown_not_65536():
     entry = {"id": "openai/some-model", "provider": "openai", "name": "some-model",
              "api_base": "https://api.example.com/v1", "num_ctx": None}
-    with patch("opalabot.tools._PROJECT_SESSION", _session("openai/some-model")):
-        with patch("opalabot.models_store.get_model", return_value=entry):
+    with patch("opalabotcli.tools._PROJECT_SESSION", _session("openai/some-model")):
+        with patch("opalabotcli.models_store.get_model", return_value=entry):
             assert config.resolve_effective_num_ctx("memgpt") is None
 
 
@@ -241,9 +241,9 @@ def test_unknown_window_sends_no_num_ctx():
     entry = {"id": "openai/some-model", "provider": "openai", "name": "some-model",
              "api_base": "https://api.example.com/v1", "num_ctx": None}
     session = _session("openai/some-model", model_params={"stream": True})
-    with patch("opalabot.ui_settings.load_ui_settings", return_value={}):
-        with patch("opalabot.tools._PROJECT_SESSION", session):
-            with patch("opalabot.models_store.get_model", return_value=entry):
+    with patch("opalabotcli.ui_settings.load_ui_settings", return_value={}):
+        with patch("opalabotcli.tools._PROJECT_SESSION", session):
+            with patch("opalabotcli.models_store.get_model", return_value=entry):
                 kwargs = config.get_agent_llm_kwargs("memgpt")
     assert "num_ctx" not in kwargs
 
@@ -252,14 +252,14 @@ def test_self_hosted_ollama_on_auto_keeps_the_parsimonious_defaults():
     local = {"id": "ollama/m", "provider": "ollama", "name": "m",
              "api_base": "http://localhost:11434/v1", "num_ctx": None}
     remote = dict(local, api_base="http://100.85.255.111:11434/v1")
-    with patch("opalabot.models_store.get_model", return_value=local):
+    with patch("opalabotcli.models_store.get_model", return_value=local):
         assert config.auto_num_ctx("ollama/m") == (8192, "local_default")
-    with patch("opalabot.models_store.get_model", return_value=remote):
+    with patch("opalabotcli.models_store.get_model", return_value=remote):
         assert config.auto_num_ctx("ollama/m") == (65536, "local_default")
 
 
 def test_a_catalog_read_failure_is_not_turned_into_a_guess():
-    with patch("opalabot.models_store.get_model", side_effect=RuntimeError("catalog unreadable")):
+    with patch("opalabotcli.models_store.get_model", side_effect=RuntimeError("catalog unreadable")):
         with pytest.raises(RuntimeError):
             config.model_num_ctx("openai/some-model")
 

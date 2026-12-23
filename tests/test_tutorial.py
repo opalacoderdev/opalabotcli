@@ -13,9 +13,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.memgpt_runtime import build_chat_orchestrator
-from opalabot.project import ProjectData, ProjectStore, tutorial_chat_id
-from opalabot.tutorial import (
+from opalabotcli.memgpt_runtime import build_chat_orchestrator
+from opalabotcli.project import ProjectData, ProjectStore, tutorial_chat_id
+from opalabotcli.tutorial import (
     get_topic,
     load_guide,
     load_intro,
@@ -44,8 +44,8 @@ def test_normalize_lang_maps_ui_tags_onto_the_two_guides():
 
 def _stored_lang(monkeypatch, stored, os_lang):
     """Pretend the saved setting and the OS language are ``stored`` and ``os_lang``."""
-    monkeypatch.setattr("opalabot.ui_settings.load_ui_settings", lambda: {"lang": stored})
-    monkeypatch.setattr("opalabot.config.DEFAULT_LANG", os_lang)
+    monkeypatch.setattr("opalabotcli.ui_settings.load_ui_settings", lambda: {"lang": stored})
+    monkeypatch.setattr("opalabotcli.config.DEFAULT_LANG", os_lang)
 
 
 def test_resolve_lang_prefers_the_language_the_caller_names(monkeypatch):
@@ -159,7 +159,7 @@ def test_monitors_topic_clarifies_experimental_status(lang):
     assert "EXPERIMENTAL" in answer, f"[{lang}] 'monitors' answer must state it is experimental"
     # The warning opens the answer, before anything about how to use the feature.
     assert answer.lstrip().startswith(">") and "EXPERIMENTAL" in answer.split("\n\n", 1)[0]
-    assert "opalabot monitors" in answer and "register" not in answer.split("\n\n", 1)[0]
+    assert "opalabotcli monitors" in answer and "register" not in answer.split("\n\n", 1)[0]
     tools = get_topic("tools-features", lang)["answer"]
     assert "(Experimental)" in tools and ("Monitor Agents" in tools or "Agentes Monitores" in tools)
 
@@ -310,6 +310,6 @@ def test_agent_teams_topic_clarifies_experimental_status(lang):
     answer = topic["answer"]
     # The warning opens the answer, before anything about how to use the feature.
     assert answer.lstrip().startswith(">") and "EXPERIMENTAL" in answer.split("\n\n", 1)[0]
-    assert "/set-team-model" in answer and ".opalabot/teams/" in answer
+    assert "/set-team-model" in answer and ".opalabotcli/teams/" in answer
     tools = get_topic("tools-features", lang)["answer"]
     assert ("Agent Teams (Experimental)" in tools) or ("Times de Agentes (Experimental)" in tools)

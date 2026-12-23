@@ -15,11 +15,11 @@ import types
 
 import pytest
 
-import opalabot.agent_stdin as agent_stdin
-import opalabot.cli as cli
-import opalabot.cli_render as cli_render
-from opalabot.cli_commands import REPLState, _registry
-from opalabot.project import ProjectStore
+import opalabotcli.agent_stdin as agent_stdin
+import opalabotcli.cli as cli
+import opalabotcli.cli_render as cli_render
+from opalabotcli.cli_commands import REPLState, _registry
+from opalabotcli.project import ProjectStore
 
 
 # ── Packaging promise ────────────────────────────────────────────────────────
@@ -28,13 +28,13 @@ from opalabot.project import ProjectStore
 def test_the_cli_never_imports_the_desktop_stack():
     """`pip install opalabot` must not need Qt, so the CLI must not load it.
 
-    Every Qt/pywebview import sits inside a function of `opalabot/ide_server.py`;
+    Every Qt/pywebview import sits inside a function of `opalabotcli/ide_server.py`;
     this is what keeps a module-level one from creeping back and breaking a
     command-line-only install at import time.
     """
     probe = (
-        "import opalabot.cli, opalabot.cli_render, opalabot.agent_stdin, "
-        "opalabot.memgpt_runtime, sys;"
+        "import opalabotcli.cli, opalabotcli.cli_render, opalabotcli.agent_stdin, "
+        "opalabotcli.memgpt_runtime, sys;"
         "loaded = {m.split('.')[0] for m in sys.modules};"
         "print(sorted(loaded & {'PyQt6', 'qtpy', 'webview', 'faster_whisper'}))"
     )
@@ -53,12 +53,12 @@ def test_importing_agent_stdin_leaves_stdout_alone():
 
     The redirection used to run at import time, and the REPL imports this module
     to reuse the turn engine -- so every Rich frame the CLI drew went to stderr
-    and `opalabot --cli > log.txt` captured nothing.
+    and `opalabotcli --cli > log.txt` captured nothing.
     """
     # The second report is written to the protocol channel on purpose: once the
     # protocol has claimed stdout, `print` is exactly what must no longer land there.
     probe = (
-        "import sys; import opalabot.agent_stdin as a;"
+        "import sys; import opalabotcli.agent_stdin as a;"
         "before = sys.stdout is sys.stderr;"
         "a.claim_stdout_for_protocol();"
         "after = sys.stdout is sys.stderr;"
@@ -146,7 +146,7 @@ def test_an_unknown_project_name_stops_the_run(tmp_path):
 @pytest.fixture
 def catalog(tmp_path, monkeypatch):
     """An isolated model store, so a test never touches the real catalog."""
-    from opalabot import models_store
+    from opalabotcli import models_store
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models.json")
     models_store._invalidate_models_cache()
     yield models_store
@@ -206,21 +206,21 @@ def test_the_model_flag_has_no_built_in_default():
 
 
 def test_a_folder_that_cannot_hold_project_state_is_asked_for_again(tmp_path, monkeypatch, catalog, capsys):
-    """A folder that accepts files but not its `.opalabot` state directory.
+    """A folder that accepts files but not its `.opalabotcli` state directory.
 
-    Stands in for that with a `.opalabot` that is a file: the folder is writable,
+    Stands in for that with a `.opalabotcli` that is a file: the folder is writable,
     its state directory is not. Creating the project there anyway printed
     "Failed to save editor state: Permission denied" on every message.
     """
     blocked = tmp_path / "home"
     blocked.mkdir()
-    (blocked / ".opalabot").write_text("")
+    (blocked / ".opalabotcli").write_text("")
 
     project = _create(tmp_path, monkeypatch, ["T", str(blocked), "", "desc"])
 
     assert "as a project folder" in " ".join(capsys.readouterr().out.split())
     assert project.project_path == str(blocked / "T")
-    assert (blocked / "T" / ".opalabot").is_dir()
+    assert (blocked / "T" / ".opalabotcli").is_dir()
 
 
 def test_project_new_creates_a_project_and_switches_to_it(tmp_path, monkeypatch, catalog):
@@ -249,11 +249,11 @@ def test_project_new_can_be_cancelled(tmp_path, monkeypatch, catalog):
 
 def test_opening_a_project_whose_folder_cannot_hold_its_state_says_so(tmp_path, capsys):
     """A project registered before the folder was checked."""
-    (tmp_path / ".opalabot").write_text("")
+    (tmp_path / ".opalabotcli").write_text("")
     store, project = _project(tmp_path)
     capsys.readouterr()
 
-    from opalabot.cli_commands import warn_if_project_dir_unusable
+    from opalabotcli.cli_commands import warn_if_project_dir_unusable
     assert warn_if_project_dir_unusable(project) is True
     out = " ".join(capsys.readouterr().out.split())
     assert "as a project folder" in out
@@ -264,7 +264,7 @@ def test_a_usable_project_folder_prints_nothing(tmp_path, capsys):
     store, project = _project(tmp_path)
     capsys.readouterr()
 
-    from opalabot.cli_commands import warn_if_project_dir_unusable
+    from opalabotcli.cli_commands import warn_if_project_dir_unusable
     assert warn_if_project_dir_unusable(project) is False
     assert capsys.readouterr().out == ""
 
@@ -280,9 +280,9 @@ def _start(tmp_path, monkeypatch, cwd, answers, store=None, **arg_overrides):
 
 
 def test_a_directory_with_an_unregistered_project_is_opened(tmp_path, monkeypatch, catalog):
-    """A project copied or cloned from elsewhere: `.opalabot/` present, no registration."""
+    """A project copied or cloned from elsewhere: `.opalabotcli/` present, no registration."""
     folder = tmp_path / "thesis"
-    (folder / ".opalabot").mkdir(parents=True)
+    (folder / ".opalabotcli").mkdir(parents=True)
 
     store, project = _start(tmp_path, monkeypatch, folder, [])
 
@@ -296,7 +296,7 @@ def test_a_directory_that_is_not_a_project_offers_to_leave(tmp_path, monkeypatch
 
     with pytest.raises(cli.T.AppExit):
         _start(tmp_path, monkeypatch, folder, ["3"])
-    assert not (folder / ".opalabot").exists()
+    assert not (folder / ".opalabotcli").exists()
 
 
 def test_a_project_can_be_created_in_the_current_directory(tmp_path, monkeypatch, catalog):
@@ -317,14 +317,14 @@ def test_a_project_can_be_created_in_another_directory(tmp_path, monkeypatch, ca
     _store, project = _start(tmp_path, monkeypatch, folder, ["2", "Other", str(other), "desc"])
 
     assert project.project_path == str(other)
-    assert not (folder / ".opalabot").exists()
+    assert not (folder / ".opalabotcli").exists()
 
 
 def test_a_directory_that_cannot_take_a_project_returns_to_the_question(tmp_path, monkeypatch, catalog, capsys):
     """Creating a project in an unusable folder fails, and the run must not just end."""
     folder = tmp_path / "home"
     folder.mkdir()
-    (folder / ".opalabot").write_text("")  # the state directory cannot be created
+    (folder / ".opalabotcli").write_text("")  # the state directory cannot be created
 
     with pytest.raises(cli.T.AppExit):
         _start(tmp_path, monkeypatch, folder, ["1", "3"])
@@ -336,12 +336,12 @@ def test_a_directory_that_cannot_take_a_project_returns_to_the_question(tmp_path
 def test_a_registration_without_its_state_directory_is_explained(tmp_path, monkeypatch, catalog, capsys):
     store, project = _project(tmp_path)
     import shutil
-    shutil.rmtree(tmp_path / ".opalabot")
+    shutil.rmtree(tmp_path / ".opalabotcli")
 
     with pytest.raises(cli.T.AppExit):
         _start(tmp_path, monkeypatch, tmp_path, ["1", "3"], store=store)
     out = " ".join(capsys.readouterr().out.split())
-    assert f"opalabot --delete {project.name}" in out
+    assert f"opalabotcli --delete {project.name}" in out
     assert "already being used by the project" in out
 
 
@@ -561,7 +561,7 @@ def test_the_repl_adopts_the_state_the_turn_owns(tmp_path, monkeypatch):
 def _render(events, **kwargs):
     from rich.console import Console
 
-    import opalabot.terminal as T
+    import opalabotcli.terminal as T
 
     renderer = cli_render.TerminalEventRenderer(**kwargs)
     console = Console(file=_Buffer(), width=200, no_color=True, highlight=False)
@@ -743,7 +743,7 @@ def test_an_unanswered_request_times_out_rather_than_hanging():
 
 def test_an_unsafe_tool_is_refused_when_the_terminal_says_no(tmp_path):
     """Edit mode asks before each change, and 'no' has to mean no everywhere."""
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
 
     store, project = _project(tmp_path, mode="edit")
     tools.set_project_context(project, store)
@@ -774,7 +774,7 @@ def test_the_orchestrator_is_built_only_when_a_command_needs_it(tmp_path, monkey
     """The GUI builds a REPLState per slash command; `/help` must not build an agent."""
     store, project = _project(tmp_path)
     built = []
-    import opalabot.memgpt_runtime as runtime
+    import opalabotcli.memgpt_runtime as runtime
 
     monkeypatch.setattr(
         runtime, "build_chat_orchestrator",
@@ -808,7 +808,7 @@ def test_help_hides_terminal_only_commands_outside_the_terminal(tmp_path):
 
 
 def test_mode_is_stored_and_reaches_the_permission_gate(tmp_path):
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
 
     store, project = _project(tmp_path, mode="auto")
     state = REPLState(project, store, renderer=object())
@@ -857,7 +857,7 @@ def test_cost_reports_the_measurement_that_was_persisted(tmp_path):
     state = REPLState(store.load("p"), store, renderer=object())
 
     messages = []
-    import opalabot.terminal as T
+    import opalabotcli.terminal as T
 
     original = T.console.print
     T.console.print = lambda *a, **k: messages.append(" ".join(str(x) for x in a))
@@ -928,7 +928,7 @@ def test_bookkeeping_events_print_nothing():
 
 def test_the_permission_question_is_asked_in_the_active_language():
     """It was hardcoded Portuguese, so an English session was asked in Portuguese."""
-    from opalabot.i18n import _ as translate, set_lang
+    from opalabotcli.i18n import _ as translate, set_lang
 
     set_lang("en")
     try:
@@ -955,7 +955,7 @@ def _registered(store, tmp_path, key, *, with_state=True):
     folder = tmp_path / key
     folder.mkdir()
     if with_state:
-        (folder / ".opalabot").mkdir()
+        (folder / ".opalabotcli").mkdir()
     return store.create(name=key, mode="auto", model="", project_name=key.title(),
                         project_path=str(folder))
 
@@ -1011,13 +1011,13 @@ def test_a_project_whose_folder_is_gone_is_listed_but_not_opened(tmp_path, monke
     out = " ".join(capsys.readouterr().out.split())
     assert "(folder not found)" in out
     assert "does not exist on disk" in out
-    assert "opalabot --delete gone" in out
+    assert "opalabotcli --delete gone" in out
 
 
 def test_an_existing_project_folder_can_be_imported_from_the_list(tmp_path, monkeypatch, catalog):
     store = ProjectStore(db_path=os.path.join(str(tmp_path), "s.db"))
     cloned = tmp_path / "cloned"
-    (cloned / ".opalabot").mkdir(parents=True)
+    (cloned / ".opalabotcli").mkdir(parents=True)
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
 
@@ -1032,7 +1032,7 @@ def test_an_unregistered_project_in_the_working_directory_is_the_default(tmp_pat
     store = ProjectStore(db_path=os.path.join(str(tmp_path), "s.db"))
     _registered(store, tmp_path, "thesis")
     cloned = tmp_path / "cloned"
-    (cloned / ".opalabot").mkdir(parents=True)
+    (cloned / ".opalabotcli").mkdir(parents=True)
 
     project = _pick(tmp_path, monkeypatch, cloned, [""], store)
 
@@ -1064,8 +1064,8 @@ def test_here_skips_the_list(tmp_path, monkeypatch, catalog):
 
 def test_the_orchestrator_is_told_its_replies_are_read_in_a_terminal(tmp_path):
     """The desktop chat renders Markdown and math; a terminal prints them literally."""
-    from opalabot import agent_stdin, cli_render
-    from opalabot.memgpt_runtime import chat_orchestrator_system_prompt
+    from opalabotcli import agent_stdin, cli_render
+    from opalabotcli.memgpt_runtime import chat_orchestrator_system_prompt
 
     _store, project = _project(tmp_path)
 
@@ -1085,7 +1085,7 @@ def test_the_orchestrator_is_told_its_replies_are_read_in_a_terminal(tmp_path):
 
 
 def test_bare_load_in_the_terminal_offers_the_project_list(tmp_path, monkeypatch, catalog):
-    from opalabot.cli_commands import REPLState, _registry
+    from opalabotcli.cli_commands import REPLState, _registry
     store = ProjectStore(db_path=os.path.join(str(tmp_path), "s.db"))
     thesis = _registered(store, tmp_path, "thesis")
     _registered(store, tmp_path, "paper")

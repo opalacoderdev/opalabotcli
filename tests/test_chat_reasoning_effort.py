@@ -10,7 +10,7 @@ reaches the provider by the same path as the catalog value -- as `think` on
 Ollama, as `reasoning_effort` elsewhere.
 """
 
-import opalabot.terminal as T
+import opalabotcli.terminal as T
 import os
 import asyncio
 import json
@@ -19,7 +19,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.project import (
+from opalabotcli.project import (
     CHAT_REASONING_EFFORTS,
     NEW_CHAT_REASONING_EFFORT,
     ChatNotFoundError,
@@ -46,14 +46,14 @@ def store(tmp_path):
 @pytest.fixture(autouse=True)
 def _no_leaked_session():
     yield
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
 
     tools._PROJECT_SESSION = None
 
 
 def _register(tmp_path, monkeypatch, model_id, provider="ollama", **fields):
     """Register *model_id* in an isolated model catalog."""
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
     connection = f"c-{provider}"
@@ -156,7 +156,7 @@ def test_a_database_from_before_the_setting_gains_the_column(tmp_path):
 
 
 def _orchestrator_kwargs(store, chat_id):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
+    from opalabotcli.memgpt_runtime import build_chat_orchestrator
 
     return build_chat_orchestrator(store.load("myproj", chat_id=chat_id), store).model_kwargs
 
@@ -198,7 +198,7 @@ def _worker_kwargs(store, chat_id, monkeypatch, worker_model):
     """Delegate once from *chat_id* and return the model kwargs the worker got."""
     from types import SimpleNamespace
 
-    import opalabot.memgpt_runtime as runtime
+    import opalabotcli.memgpt_runtime as runtime
 
     built = []
 
@@ -264,15 +264,15 @@ def test_a_worker_model_that_does_not_reason_is_sent_no_effort(store, tmp_path, 
 
 
 def _dispatch(state, *args):
-    from opalabot.cli_commands import _registry
+    from opalabotcli.cli_commands import _registry
 
     return asyncio.run(_registry.dispatch(state, "/effort", list(args)))
 
 
 @pytest.fixture
 def cli(store, monkeypatch):
-    import opalabot.terminal as T
-    from opalabot.cli_commands import REPLState
+    import opalabotcli.terminal as T
+    from opalabotcli.cli_commands import REPLState
 
     said = []
     for level in ("info", "success", "warning", "error"):

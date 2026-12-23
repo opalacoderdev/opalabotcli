@@ -13,19 +13,19 @@ import sys
 
 import pytest
 
-from opalabot.connectors import admin_tools, store
-from opalabot.connectors.manager import get_manager
-from opalabot.project import ProjectStore
+from opalabotcli.connectors import admin_tools, store
+from opalabotcli.connectors.manager import get_manager
+from opalabotcli.project import ProjectStore
 
 SECRET = "ghp_test_0123456789abcdef"
 
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    import opalabot.agent_stdin as agent_stdin
-    import opalabot.tools as tools_module
+    import opalabotcli.agent_stdin as agent_stdin
+    import opalabotcli.tools as tools_module
 
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     store_ = ProjectStore(db_path=str(tmp_path / "s.db"))
     project = store_.create(name="p", mode="auto", model="", project_name="P", project_path=str(tmp_path))
     store_.create_chat("p", "c1", "Chat 1")

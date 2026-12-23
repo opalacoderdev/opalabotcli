@@ -15,10 +15,10 @@ from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 from rich.console import Console
 
-import opalabot.terminal as T
-from opalabot import cli, cli_input, cli_render, cli_shell
-from opalabot.cli_commands import REPLState
-from opalabot.project import ProjectStore
+import opalabotcli.terminal as T
+from opalabotcli import cli, cli_input, cli_render, cli_shell
+from opalabotcli.cli_commands import REPLState
+from opalabotcli.project import ProjectStore
 
 
 @pytest.fixture
@@ -30,7 +30,7 @@ def console(monkeypatch):
 
 @pytest.fixture
 def state(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     store = ProjectStore(db_path=str(tmp_path / "s.db"))
     project = store.create(name="p", mode="auto", model="m", project_name="P", project_path=str(tmp_path))
     store.create_chat("p", "c1", "Chat 1")

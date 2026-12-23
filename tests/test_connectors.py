@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from opalabot.connectors import agent_tools, credentials, oauth, store
-from opalabot.connectors.manager import ConnectorUnavailable, get_manager
+from opalabotcli.connectors import agent_tools, credentials, oauth, store
+from opalabotcli.connectors.manager import ConnectorUnavailable, get_manager
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -49,7 +49,7 @@ _STDIO_SERVER = textwrap.dedent(
 def opalabot_home(tmp_path, monkeypatch):
     home = tmp_path / "home"
     home.mkdir()
-    monkeypatch.setenv("OPALABOT_HOME", str(home))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(home))
     return home
 
 
@@ -188,8 +188,8 @@ class _Session:
 @pytest.fixture
 def gate(monkeypatch):
     """Patch the session mode, the user's answer and the connection manager."""
-    import opalabot.agent_stdin as agent_stdin
-    import opalabot.tools as tools_module
+    import opalabotcli.agent_stdin as agent_stdin
+    import opalabotcli.tools as tools_module
 
     record = {"asked": [], "calls": [], "answer": "yes"}
 
@@ -208,7 +208,7 @@ def gate(monkeypatch):
 
     monkeypatch.setattr(agent_stdin, "request_user_input", fake_request_user_input)
     monkeypatch.setattr(agent_stdin, "unattended_turn", lambda: None)
-    monkeypatch.setattr("opalabot.connectors.manager.get_manager", lambda: _FakeManager())
+    monkeypatch.setattr("opalabotcli.connectors.manager.get_manager", lambda: _FakeManager())
     tools_module._DENIED_TOOLS.clear()
     record["set_mode"] = set_mode
     yield record
@@ -274,7 +274,7 @@ async def test_always_answer_is_remembered_for_that_tool(gate):
 
 @pytest.mark.asyncio
 async def test_an_unattended_turn_is_refused_without_asking(gate, monkeypatch):
-    import opalabot.agent_stdin as agent_stdin
+    import opalabotcli.agent_stdin as agent_stdin
 
     _catalog_connector()
     gate["set_mode"]("auto")
@@ -314,7 +314,7 @@ async def test_a_call_opens_the_connection_on_demand(stdio_server):
 
 @pytest.mark.asyncio
 async def test_agent_tool_end_to_end_with_a_server_error(stdio_server, monkeypatch):
-    import opalabot.tools as tools_module
+    import opalabotcli.tools as tools_module
     from agenticblocks.tools.mcp_client import MCPToolError
 
     _stdio_connector(stdio_server, approval="mode")
@@ -367,7 +367,7 @@ def test_registration_metadata_lists_every_callback_port_first_the_bound_one():
 
 
 def test_cli_parsers():
-    from opalabot.cli_connectors import _parse_add, _parse_add_stdio
+    from opalabotcli.cli_connectors import _parse_add, _parse_add_stdio
 
     data = _parse_add(["x", "https://x.example/mcp", "--oauth", "--name", "X", "--header", "A=b"])
     assert data["auth"] == "oauth" and data["name"] == "X" and data["headers"] == [{"name": "A", "value": "b"}]
@@ -393,8 +393,8 @@ def test_forgetting_credentials_removes_the_file():
 # ─── The chat orchestrator ───────────────────────────────────────────────────
 
 def test_the_orchestrator_holds_the_connector_tools_and_their_prompt(tmp_path):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
-    from opalabot.project import ProjectStore
+    from opalabotcli.memgpt_runtime import build_chat_orchestrator
+    from opalabotcli.project import ProjectStore
 
     _catalog_connector()
     project_store = ProjectStore(db_path=str(tmp_path / "s.db"))
@@ -422,7 +422,7 @@ def _dummy_values(preset):
 
 
 def test_every_preset_becomes_a_valid_connector(tmp_path):
-    from opalabot.connectors import presets
+    from opalabotcli.connectors import presets
 
     keys = [p.key for p in presets.PRESETS]
     assert len(keys) == len(set(keys))
@@ -438,7 +438,7 @@ def test_every_preset_becomes_a_valid_connector(tmp_path):
 
 
 def test_missing_preset_inputs_are_named():
-    from opalabot.connectors import presets
+    from opalabotcli.connectors import presets
 
     assert presets.missing_inputs("x-readonly", {}) == ["bearer"]
     assert presets.missing_inputs("github", {}) == ["bearer"]
@@ -450,7 +450,7 @@ def test_missing_preset_inputs_are_named():
 def test_the_requested_scope_replaces_the_advertised_one():
     from urllib.parse import parse_qs, urlsplit
 
-    from opalabot.connectors.oauth import with_scope
+    from opalabotcli.connectors.oauth import with_scope
 
     url = ("https://x.com/i/oauth2/authorize?response_type=code&client_id=c&state=s"
            "&code_challenge=cc&scope=tweet.read+dm.write+developer.billing.write&resource=r")
@@ -508,7 +508,7 @@ def test_connect_timeout_is_bounded():
 
 
 def test_cli_add_preset_parser():
-    from opalabot.cli_connectors import _parse_add_preset
+    from opalabotcli.cli_connectors import _parse_add_preset
 
     data, key = _parse_add_preset(["github", "--bearer", "tok"])
     assert key == "github" and data["bearer_token"] == "tok" and data["preset"] == "github"

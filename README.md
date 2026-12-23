@@ -280,7 +280,7 @@ Ask for one in the chat, for example *"tell me whenever the dollar moves 10 cent
   <img src="docs/images/monitors.png" alt="The Monitors panel, showing the monitor service status, a start-at-login option and the list of monitors" width="85%">
 </p>
 
-From a terminal, `opalabot monitors` (or `/monitors` inside the CLI) lists and manages them.
+From a terminal, `opalabotcli monitors` (or `/monitors` inside the CLI) lists and manages them.
 
 ---
 
@@ -489,9 +489,9 @@ The build scripts install the build dependencies, build the React/Vite interface
 
 The `binpacking.ps1` and `binpacking.sh` scripts package an existing build and upload it over SSH. They intentionally contain no server address, username, credential or private server path. Maintainers must provide:
 
-- `OPALABOT_RELEASE_HOST`
-- `OPALABOT_RELEASE_USER`
-- `OPALABOT_RELEASE_DIR`
+- `OPALABOTCLI_RELEASE_HOST`
+- `OPALABOTCLI_RELEASE_USER`
+- `OPALABOTCLI_RELEASE_DIR`
 
 Authentication is handled by the local SSH client, preferably with an SSH key or agent. Credentials must never be committed to the repository.
 

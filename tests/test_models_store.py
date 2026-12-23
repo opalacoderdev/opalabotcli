@@ -1,7 +1,7 @@
 import pytest
 
-from opalabot import config as config_mod
-from opalabot import models_store
+from opalabotcli import config as config_mod
+from opalabotcli import models_store
 
 
 def _make_connection(store, **overrides):
@@ -324,7 +324,7 @@ def test_config_model_prompt_profile_reads_catalog_flag(tmp_path, monkeypatch):
     assert config_mod.model_prompt_features("ollama/light-model") == ["web"]
     assert config_mod.model_prompt_features("ollama/full-model") == ["web", "commands", "ask"]
     # A model the catalog does not know keeps every tool, as before features.
-    from opalabot.prompt_profiles import FEATURE_IDS
+    from opalabotcli.prompt_profiles import FEATURE_IDS
     assert config_mod.model_prompt_features("ollama/unregistered-model") == list(FEATURE_IDS)
 
 
@@ -432,7 +432,7 @@ def test_load_local_ollama_models_adds_only_unconfigured_models(tmp_path, monkey
         }
     ])
     monkeypatch.setattr(
-        "opalabot.ollama_manager.check_ollama_status",
+        "opalabotcli.ollama_manager.check_ollama_status",
         lambda: {"installed": True},
     )
 
@@ -462,7 +462,7 @@ def test_load_local_ollama_models_adds_only_unconfigured_models(tmp_path, monkey
 
 def test_load_local_ollama_models_requires_ollama_installation(monkeypatch):
     monkeypatch.setattr(
-        "opalabot.ollama_manager.check_ollama_status",
+        "opalabotcli.ollama_manager.check_ollama_status",
         lambda: {"installed": False},
     )
 
@@ -1005,7 +1005,7 @@ def test_a_legacy_catalog_row_is_migrated_once_keeping_its_tools(
     import json
     import sqlite3
 
-    from opalabot.prompt_profiles import FEATURE_IDS
+    from opalabotcli.prompt_profiles import FEATURE_IDS
 
     store_path = tmp_path / "models.json"
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", store_path)

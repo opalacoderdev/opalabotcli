@@ -13,13 +13,13 @@ import re
 import pytest
 import yaml
 
-import opalabot.agent_stdin as agent_stdin
-import opalabot.memgpt_runtime as runtime
-import opalabot.subagents as subagents
-from opalabot.assetstore import find_assets, install_skill_with_requirements, skill_requirements
-from opalabot.project import ProjectData
-from opalabot.skill_invocation import resolve_skill_invocation
-from opalabot.skills import parse_skill_md, skill_error
+import opalabotcli.agent_stdin as agent_stdin
+import opalabotcli.memgpt_runtime as runtime
+import opalabotcli.subagents as subagents
+from opalabotcli.assetstore import find_assets, install_skill_with_requirements, skill_requirements
+from opalabotcli.project import ProjectData
+from opalabotcli.skill_invocation import resolve_skill_invocation
+from opalabotcli.skills import parse_skill_md, skill_error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCES = os.path.join(ROOT, "assetstore_sources", "skills")
@@ -136,7 +136,7 @@ def test_no_skill_tells_the_user_to_clear():
 
 
 def test_the_tools_the_skills_name_exist(tmp_path, monkeypatch):
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
     monkeypatch.setattr(agent_stdin, "print_event", lambda *_a, **_k: None)
@@ -181,7 +181,7 @@ def test_installing_a_skill_brings_what_it_loads_and_it_runs(tmp_path):
     names = [name for name, _ in installed]
     assert names == ["codebase-design", "grilling", "domain-modeling", "improve-codebase-architecture"]
     for name in names:
-        assert (tmp_path / ".opalabot" / "skills" / name / "SKILL.md").is_file()
+        assert (tmp_path / ".opalabotcli" / "skills" / name / "SKILL.md").is_file()
 
     with open(tmp_path / "skills.yaml", "w", encoding="utf-8") as handle:
         yaml.safe_dump({"skills": names}, handle)
@@ -197,7 +197,7 @@ def test_installing_a_skill_brings_what_it_loads_and_it_runs(tmp_path):
 
 def test_a_requirement_the_project_already_has_is_left_alone(tmp_path):
     meta = find_assets("skill", "grill-me")[0]
-    own = tmp_path / ".opalabot" / "skills" / "grilling"
+    own = tmp_path / ".opalabotcli" / "skills" / "grilling"
     own.mkdir(parents=True)
     (own / "SKILL.md").write_text("---\nname: grilling\ndescription: Mine.\n---\nMy own edits.\n", encoding="utf-8")
 
@@ -211,4 +211,4 @@ def test_a_missing_requirement_fails_before_anything_is_installed(tmp_path):
     meta =dict(find_assets("skill", "grill-me")[0], requires=["not-in-the-store"])
     with pytest.raises(ValueError, match="not-in-the-store"):
         install_skill_with_requirements(meta, str(tmp_path))
-    assert not (tmp_path / ".opalabot").exists()
+    assert not (tmp_path / ".opalabotcli").exists()

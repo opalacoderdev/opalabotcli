@@ -23,7 +23,7 @@ from openai.types.chat import ChatCompletionToolMessageParam
 from agenticblocks.blocks.llm.agent import AgentInput, LLMAgentBlock
 from agenticblocks.blocks.llm.memgpt_agent import MemGPTAgentBlock
 from agenticblocks.core.function_block import as_tool
-from opalabot.litellm_compat import wrap_agent_litellm_compat
+from opalabotcli.litellm_compat import wrap_agent_litellm_compat
 
 
 ALLOWED_OPENAI_TOOL_KEYS = set(ChatCompletionToolMessageParam.__annotations__.keys())

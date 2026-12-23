@@ -1,4 +1,4 @@
-"""Tests for validating the configurable global data directory (OPALABOT_HOME).
+"""Tests for validating the configurable global data directory (OPALABOTCLI_HOME).
 
 A directory that `os.path.isdir` accepts is not necessarily one OpalaBot can
 write to (a read-only mount, or permissions that deny creating files). Accepting
@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot import config, project
+from opalabotcli import config, project
 
 
 @pytest.fixture(autouse=True)
@@ -60,7 +60,7 @@ def test_a_path_that_is_a_file_is_rejected(tmp_path):
 
 def test_a_directory_that_only_looks_valid_is_rejected(tmp_path, monkeypatch):
     """isdir() succeeds, opening a file in it does not."""
-    target = tmp_path / ".opalabot"
+    target = tmp_path / ".opalabotcli"
     target.mkdir()
     _deny_writes(monkeypatch, target)
 
@@ -71,10 +71,10 @@ def test_a_directory_that_only_looks_valid_is_rejected(tmp_path, monkeypatch):
 
 
 def test_snap_hint_names_the_confinement_rule_for_hidden_home_directories(monkeypatch):
-    monkeypatch.setenv("SNAP_NAME", "opalabot")
+    monkeypatch.setenv("SNAP_NAME", "opalabotcli")
     monkeypatch.setenv("SNAP_REAL_HOME", "/home/user")
 
-    hint = config.snap_confinement_hint("/home/user/.opalabot")
+    hint = config.snap_confinement_hint("/home/user/.opalabotcli")
 
     assert "hidden top-level" in hint
     assert os.path.join("/home/user", "OpalaBot") in hint
@@ -82,10 +82,10 @@ def test_snap_hint_names_the_confinement_rule_for_hidden_home_directories(monkey
 
 @pytest.mark.parametrize(
     "path",
-    ["/home/user/OpalaBot", "/home/user/Docs/.opalabot", "/srv/.opalabot"],
+    ["/home/user/OpalaBot", "/home/user/Docs/.opalabotcli", "/srv/.opalabotcli"],
 )
 def test_snap_hint_stays_quiet_for_paths_the_home_interface_allows(monkeypatch, path):
-    monkeypatch.setenv("SNAP_NAME", "opalabot")
+    monkeypatch.setenv("SNAP_NAME", "opalabotcli")
     monkeypatch.setenv("SNAP_REAL_HOME", "/home/user")
 
     assert config.snap_confinement_hint(path) == ""
@@ -95,18 +95,18 @@ def test_snap_hint_stays_quiet_outside_a_snap(monkeypatch):
     monkeypatch.delenv("SNAP_NAME", raising=False)
     monkeypatch.delenv("SNAP_REAL_HOME", raising=False)
 
-    assert config.snap_confinement_hint("/home/user/.opalabot") == ""
+    assert config.snap_confinement_hint("/home/user/.opalabotcli") == ""
 
 
 def test_unusable_configured_home_falls_back_and_warns(tmp_path, monkeypatch, capsys):
-    monkeypatch.delenv("OPALABOT_HOME", raising=False)
+    monkeypatch.delenv("OPALABOTCLI_HOME", raising=False)
     monkeypatch.setattr(pathlib.Path, "home", classmethod(lambda cls: tmp_path))
     broken = tmp_path / "broken"
     broken.mkdir()
-    (tmp_path / ".opalabothome").write_text(str(broken), encoding="utf-8")
+    (tmp_path / ".opalabotclihome").write_text(str(broken), encoding="utf-8")
     _deny_writes(monkeypatch, broken)
 
-    assert config.get_opalabot_home() == str(tmp_path / ".opalabot")
+    assert config.get_opalabot_home() == str(tmp_path / ".opalabotcli")
     assert "not writable" in capsys.readouterr().err
 
     # The warning is printed once per path, not on every lookup.
@@ -115,10 +115,10 @@ def test_unusable_configured_home_falls_back_and_warns(tmp_path, monkeypatch, ca
 
 
 def test_a_usable_configured_home_is_honoured(tmp_path, monkeypatch):
-    monkeypatch.delenv("OPALABOT_HOME", raising=False)
+    monkeypatch.delenv("OPALABOTCLI_HOME", raising=False)
     monkeypatch.setattr(pathlib.Path, "home", classmethod(lambda cls: tmp_path))
     target = tmp_path / "data"
-    (tmp_path / ".opalabothome").write_text(str(target), encoding="utf-8")
+    (tmp_path / ".opalabotclihome").write_text(str(target), encoding="utf-8")
 
     assert config.get_opalabot_home() == str(target)
     assert config.configured_opalabot_home() == str(target)

@@ -10,13 +10,13 @@ from typing import List
 import pytest
 from pydantic import BaseModel
 
-import opalabot.agent_stdin as agent_stdin
-import opalabot.memgpt_runtime as runtime
+import opalabotcli.agent_stdin as agent_stdin
+import opalabotcli.memgpt_runtime as runtime
 from agenticblocks.core.function_block import as_tool
 from agenticblocks.tools.a2a_bridge import block_to_tool_schema, inline_schema_refs
-from opalabot import cli_render, teams
-from opalabot.cli_commands import REPLState, _registry
-from opalabot.project import ProjectData, ProjectStore
+from opalabotcli import cli_render, teams
+from opalabotcli.cli_commands import REPLState, _registry
+from opalabotcli.project import ProjectData, ProjectStore
 
 
 class _Item(BaseModel):
@@ -45,7 +45,7 @@ def test_a_schema_without_definitions_is_unchanged_and_recursion_is_refused():
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
     monkeypatch.setattr(agent_stdin, "print_event", lambda *_a, **_k: None)
@@ -81,7 +81,7 @@ class _Buffer(io.StringIO):
 def _render(events):
     from rich.console import Console
 
-    import opalabot.terminal as T
+    import opalabotcli.terminal as T
 
     renderer = cli_render.TerminalEventRenderer()
     console = Console(file=_Buffer(), width=400, no_color=True, highlight=False)
@@ -102,7 +102,7 @@ def _state(agent_id, kind, status, **extra):
 
 
 def test_the_terminal_prints_agent_transitions_and_the_team(monkeypatch):
-    from opalabot import i18n
+    from opalabotcli import i18n
 
     monkeypatch.setattr(i18n, "_LANG", "en")
     out = _render([
@@ -131,7 +131,7 @@ def test_the_first_ctrl_c_ends_a_running_team_and_the_second_interrupts(monkeypa
     monkeypatch.setattr(teams, "has_team_to_end", lambda: not calls)
     monkeypatch.setattr(teams, "request_end_all", lambda reason: calls.append(reason) or ["t1"])
 
-    from opalabot import cli
+    from opalabotcli import cli
 
     class _Task:
         cancelled = False
@@ -167,7 +167,7 @@ def test_the_first_ctrl_c_ends_a_running_team_and_the_second_interrupts(monkeypa
 
 
 def test_set_team_model_stores_a_catalog_model_and_none_clears_it(tmp_path, monkeypatch):
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "get_model", lambda mid: {"id": mid} if mid == "ollama/known" else None)
     store = ProjectStore(db_path=str(tmp_path / "s.db"))

@@ -4,7 +4,7 @@ Covers:
 - ProjectStore persistence, migration, atomic claiming (automatic and forced),
   manual-rename race protection, empty-chat preservation, and tutorial chat
   exclusion for automatic renaming.
-- ``opalabot.chat_title`` transcript formatting, title cleaning, ephemeral
+- ``opalabotcli.chat_title`` transcript formatting, title cleaning, ephemeral
   ``LLMAgentBlock`` invocation (plain text, low reasoning effort, no
   ``user_prompt_prefix``), and end-to-end ``auto_title_chat`` (both automatic
   and ``force=True``).
@@ -24,7 +24,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.chat_title import (
+from opalabotcli.chat_title import (
     CHAT_TITLE_REASONING_EFFORT,
     auto_title_chat,
     build_chat_title_system_prompt,
@@ -32,7 +32,7 @@ from opalabot.chat_title import (
     format_conversation_for_title,
     generate_chat_title,
 )
-from opalabot.project import ProjectStore, tutorial_chat_id
+from opalabotcli.project import ProjectStore, tutorial_chat_id
 
 
 def _make_project(tmp_path, name="myproj"):
@@ -52,8 +52,8 @@ def _make_project(tmp_path, name="myproj"):
 
 @pytest.fixture(autouse=True)
 def _isolate_models_db(tmp_path, monkeypatch):
-    """Keep tests off the user's real ~/.opalabot/sessions.db."""
-    monkeypatch.setattr("opalabot.models_store._resolve_db_path", lambda: tmp_path / "models.db")
+    """Keep tests off the user's real ~/.opalabotcli/sessions.db."""
+    monkeypatch.setattr("opalabotcli.models_store._resolve_db_path", lambda: tmp_path / "models.db")
 
 
 def _stub_llm_agent(monkeypatch, response_or_fn):
@@ -79,7 +79,7 @@ def _stub_llm_agent(monkeypatch, response_or_fn):
             return SimpleNamespace(response=response_or_fn, structured_output=None)
 
     monkeypatch.setattr(agent_mod, "LLMAgentBlock", FakeAgent)
-    monkeypatch.setattr("opalabot.litellm_compat.wrap_agent_litellm_compat", lambda agent: agent)
+    monkeypatch.setattr("opalabotcli.litellm_compat.wrap_agent_litellm_compat", lambda agent: agent)
     return captured
 
 
@@ -241,12 +241,12 @@ def test_clean_generated_title_strips_markup_reasoning_and_clamps_length():
 async def test_generate_chat_title_uses_plain_text_agent_without_prompt_prefix(monkeypatch):
     captured = _stub_llm_agent(monkeypatch, "Debugging LaTeX Table Alignment")
     monkeypatch.setattr(
-        "opalabot.config.get_agent_llm_kwargs",
+        "opalabotcli.config.get_agent_llm_kwargs",
         lambda role, model_override=None, reasoning_effort_override=None: {
             "reasoning_effort": reasoning_effort_override,
         },
     )
-    monkeypatch.setattr("opalabot.config.resolve_model_route", lambda model, kwargs: model)
+    monkeypatch.setattr("opalabotcli.config.resolve_model_route", lambda model, kwargs: model)
 
     title = await generate_chat_title(
         [{"role": "user", "content": "My LaTeX table columns are misaligned."}],
@@ -266,7 +266,7 @@ async def test_auto_title_chat_automatic_once_and_forced_on_demand(tmp_path, mon
     store.create_chat("myproj", "c1", "Chat 1", auto_title_pending=True)
     titles = iter(["Tabelas Longas no LaTeX", "Tabelas e Bibliografia no LaTeX"])
     captured = _stub_llm_agent(monkeypatch, lambda _prompt: next(titles))
-    monkeypatch.setattr("opalabot.config.resolve_model_route", lambda model, kwargs: model)
+    monkeypatch.setattr("opalabotcli.config.resolve_model_route", lambda model, kwargs: model)
 
     # Empty chat -> skipped, still pending, LLM not called.
     first_empty = await auto_title_chat(store, "myproj", "c1")
@@ -325,17 +325,17 @@ async def test_cli_run_turn_auto_titles_first_question_and_chat_auto_rename(tmp_
 
     titles = iter(["Parser Unit Tests", "Parser and CLI Tests"])
     _stub_llm_agent(monkeypatch, lambda _prompt: next(titles))
-    monkeypatch.setattr("opalabot.config.resolve_model_route", lambda model, kwargs: model)
+    monkeypatch.setattr("opalabotcli.config.resolve_model_route", lambda model, kwargs: model)
 
     async def fake_handle_run(data):
         loaded = store.load(data["project_name"], chat_id=data["chat_id"])
         store.append_message(loaded, "user", data["prompt"])
         store.append_message(loaded, "assistant", "Done.")
 
-    monkeypatch.setattr("opalabot.agent_stdin.handle_run", fake_handle_run)
+    monkeypatch.setattr("opalabotcli.agent_stdin.handle_run", fake_handle_run)
 
-    from opalabot.cli import REPLState, run_turn
-    from opalabot.cli_commands import cmd_chat
+    from opalabotcli.cli import REPLState, run_turn
+    from opalabotcli.cli_commands import cmd_chat
 
     state = REPLState(proj, store)
     ok = await run_turn(state, "Write unit tests for parser.py", db_path=db_path)

@@ -276,8 +276,8 @@ def test_send_message_no_longer_exists():
 # ── The OpalaBot wiring ──────────────────────────────────────────────────────
 
 def test_the_chat_orchestrator_wires_the_idle_allowance(tmp_path):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
-    from opalabot.project import ProjectData
+    from opalabotcli.memgpt_runtime import build_chat_orchestrator
+    from opalabotcli.project import ProjectData
 
     agent = build_chat_orchestrator(ProjectData(
         name="t", project_name="t", project_path=str(tmp_path),
@@ -289,8 +289,8 @@ def test_the_chat_orchestrator_wires_the_idle_allowance(tmp_path):
 
 
 def test_a_project_can_retune_the_idle_allowance(tmp_path):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
-    from opalabot.project import ProjectData
+    from opalabotcli.memgpt_runtime import build_chat_orchestrator
+    from opalabotcli.project import ProjectData
 
     agent = build_chat_orchestrator(ProjectData(
         name="t", project_name="t", project_path=str(tmp_path),
@@ -307,14 +307,14 @@ def test_a_project_can_retune_the_idle_allowance(tmp_path):
 ])
 def test_the_setting_survives_a_project_save(params, expected):
     """Absent from the schema it would be silently dropped on save."""
-    from opalabot.config import sanitize_model_params
+    from opalabotcli.config import sanitize_model_params
 
     assert sanitize_model_params(params) == expected
 
 
 def test_the_retired_settings_are_gone_from_the_schema():
     """Leaving them accepted would keep dead knobs in the UI and in saved projects."""
-    from opalabot.config import _AGENT_PARAM_KEYS, _NON_LITELLM_FIELDS, sanitize_model_params
+    from opalabotcli.config import _AGENT_PARAM_KEYS, _NON_LITELLM_FIELDS, sanitize_model_params
 
     retired = {"response_mode", "model_controlled_turn_end", "max_narration_steps"}
     assert not (retired & _NON_LITELLM_FIELDS)
@@ -324,7 +324,7 @@ def test_the_retired_settings_are_gone_from_the_schema():
 
 def test_the_setting_never_reaches_the_provider():
     """It is an agent constructor param, not a LiteLLM request parameter."""
-    from opalabot.config import _AGENT_PARAM_KEYS, _NON_LITELLM_FIELDS
+    from opalabotcli.config import _AGENT_PARAM_KEYS, _NON_LITELLM_FIELDS
 
     assert "max_idle_heartbeats" in _NON_LITELLM_FIELDS
     assert "max_idle_heartbeats" in _AGENT_PARAM_KEYS
@@ -361,7 +361,7 @@ def test_a_turn_with_no_progress_reports_none():
 
 
 def test_progress_is_folded_above_the_answer():
-    from opalabot.agent_stdin import _fold_turn_progress
+    from opalabotcli.agent_stdin import _fold_turn_progress
 
     resp = SimpleNamespace(narration=["Reading.", "Drafting."], final_text="THE ANSWER")
     folded = _fold_turn_progress(resp, "Reading.\n\nDrafting.\n\nTHE ANSWER")
@@ -371,7 +371,7 @@ def test_progress_is_folded_above_the_answer():
 
 def test_folding_is_skipped_when_the_boundary_no_longer_holds():
     """A correction rewrote the tail: fold blindly and the text gets mangled."""
-    from opalabot.agent_stdin import _fold_turn_progress
+    from opalabotcli.agent_stdin import _fold_turn_progress
 
     resp = SimpleNamespace(narration=["Reading."], final_text="THE ANSWER")
     sanitized = "Reading.\n\nTHE ANSWER, corrected"
@@ -381,7 +381,7 @@ def test_folding_is_skipped_when_the_boundary_no_longer_holds():
 
 def test_folding_is_skipped_when_the_progress_carries_a_fence():
     """Nesting a fence inside the progress fence would break the block."""
-    from opalabot.agent_stdin import _fold_turn_progress
+    from opalabotcli.agent_stdin import _fold_turn_progress
 
     resp = SimpleNamespace(narration=["Running:\n```sh\nls\n```"], final_text="DONE")
     sanitized = "Running:\n```sh\nls\n```\n\nDONE"
@@ -390,7 +390,7 @@ def test_folding_is_skipped_when_the_progress_carries_a_fence():
 
 
 def test_folding_never_drops_a_character():
-    from opalabot.agent_stdin import _fold_turn_progress
+    from opalabotcli.agent_stdin import _fold_turn_progress
 
     resp = SimpleNamespace(narration=["Alpha.", "Beta."], final_text="Gamma.")
     response = "Alpha.\n\nBeta.\n\nGamma."
@@ -402,7 +402,7 @@ def test_folding_never_drops_a_character():
 
 def test_the_progress_markup_is_not_replayed_to_the_model():
     """A model reads its own last turn as an example and imitates the markup."""
-    from opalabot.memgpt_runtime import _strip_progress_fence
+    from opalabotcli.memgpt_runtime import _strip_progress_fence
 
     stored = "```opalabot-progress\nReading.\n\nDrafting.\n```\n\nTHE ANSWER"
 
@@ -610,7 +610,7 @@ def test_llm_agent_budget_exits_report_an_exhausted_budget():
 
 
 def test_the_host_labels_a_turn_that_never_answered():
-    from opalabot.agent_stdin import TURN_CUT_SHORT_MARKER, _mark_turn_without_answer
+    from opalabotcli.agent_stdin import TURN_CUT_SHORT_MARKER, _mark_turn_without_answer
 
     cut = SimpleNamespace(narration=["I will inspect now."], final_text="", budget_exhausted=True)
     marked = _mark_turn_without_answer(cut, "I will inspect now.")
@@ -626,7 +626,7 @@ def test_the_host_labels_a_turn_that_never_answered():
 
 def test_a_turn_that_stopped_with_steps_left_is_not_blamed_on_the_budget():
     """The old label sent the user to raise a limit the turn never reached."""
-    from opalabot.agent_stdin import (
+    from opalabotcli.agent_stdin import (
         TURN_CUT_SHORT_MARKER,
         TURN_NO_ANSWER_MARKER,
         _mark_turn_without_answer,
@@ -643,7 +643,7 @@ def test_a_turn_that_stopped_with_steps_left_is_not_blamed_on_the_budget():
 
 def test_a_legitimate_progress_block_from_the_model_is_left_alone():
     """`progress` is a word a model may fence; the stripper must not eat it."""
-    from opalabot.memgpt_runtime import _strip_progress_fence
+    from opalabotcli.memgpt_runtime import _strip_progress_fence
 
     written_by_the_model = "```progress\nstep 1\n```\n\nThat is the example you asked for."
 
@@ -655,7 +655,7 @@ def test_a_legitimate_progress_block_from_the_model_is_left_alone():
 
 def test_folding_does_not_steal_indentation_from_the_answer():
     """An answer opening with a code block must keep its leading spaces."""
-    from opalabot.agent_stdin import _fold_turn_progress
+    from opalabotcli.agent_stdin import _fold_turn_progress
 
     final = "    def f():\n        return 1"
     response = f"Reading.\n\n{final}"
@@ -669,8 +669,8 @@ def test_folding_does_not_steal_indentation_from_the_answer():
 
 def test_a_cut_short_turn_is_not_folded():
     """No final answer means no boundary; the marked text is returned whole."""
-    from opalabot.agent_stdin import _fold_turn_progress, _mark_turn_without_answer
-    from opalabot.i18n import set_lang
+    from opalabotcli.agent_stdin import _fold_turn_progress, _mark_turn_without_answer
+    from opalabotcli.i18n import set_lang
 
     set_lang("en")
     cut = SimpleNamespace(narration=["I will inspect now."], final_text="")
@@ -693,7 +693,7 @@ def test_the_heartbeat_prompt_rules_budget_steps_and_avoid_not_a_budget():
 
 def test_agent_step_event_is_emitted_during_turn_iteration():
     """_on_iteration emits agent_step with current step and max_steps."""
-    import opalabot.agent_stdin as agent_stdin
+    import opalabotcli.agent_stdin as agent_stdin
 
     emitted_events = []
     prev_hook = agent_stdin.event_hook
@@ -729,7 +729,7 @@ def test_agent_step_event_is_emitted_during_turn_iteration():
 
 def test_heartbeat_mode_override_updates_agent_max_heartbeats():
     """handle_run overrides agent.max_heartbeats when max_heartbeats is passed, and resets on None."""
-    import opalabot.agent_stdin as agent_stdin
+    import opalabotcli.agent_stdin as agent_stdin
 
     class DummyMemgpt:
         max_heartbeats = 50
@@ -757,7 +757,7 @@ def test_heartbeat_mode_override_updates_agent_max_heartbeats():
         data = {"max_heartbeats": None}
         req_hb = data.get("max_heartbeats")
         if req_hb is None:
-            from opalabot.config import get_project_agent_params, get_agent_max_heartbeats
+            from opalabotcli.config import get_project_agent_params, get_agent_max_heartbeats
             _agent_params = get_project_agent_params()
             dummy_agent.max_heartbeats = int(_agent_params.get("max_heartbeats", get_agent_max_heartbeats("memgpt", 50)))
         assert dummy_agent.max_heartbeats == 50

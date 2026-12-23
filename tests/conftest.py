@@ -8,13 +8,13 @@ def _no_provider_context_discovery(monkeypatch):
     """Keep "Auto" context-window discovery off the network in every test.
 
     Resolving an "Auto" catalog entry asks its provider for the model's window
-    (opalabot/context_discovery.py) and records the answer in the catalog. A
+    (opalabotcli/context_discovery.py) and records the answer in the catalog. A
     test must neither depend on a live provider nor write a real answer into
     whatever catalog it happens to read, so every request fails as if the
     provider were unreachable. Tests of discovery itself pass their own
     transport or patch `_http_json` again.
     """
-    from opalabot import context_discovery
+    from opalabotcli import context_discovery
 
     def _offline(url, **_kwargs):
         raise urllib.error.URLError(f"network disabled in tests: {url}")
@@ -29,14 +29,14 @@ def _no_provider_context_discovery(monkeypatch):
 def _english_backend_messages():
     """Start every test with the backend speaking English.
 
-    The language is process-wide (`opalabot.i18n._LANG`), and code under test
+    The language is process-wide (`opalabotcli.i18n._LANG`), and code under test
     changes it as it does in production: `/api/opalabot/run` and `cli.main`
     adopt the requested language, falling back to the machine's
     (`config.DEFAULT_LANG`). A test that switched it, or ran one of those paths
     on a Portuguese machine, left every later test reading Portuguese, so
     assertions on English text failed only in a full run.
     """
-    from opalabot.i18n import set_lang
+    from opalabotcli.i18n import set_lang
 
     set_lang("en")
     yield
@@ -52,7 +52,7 @@ def _no_recorded_orchestrator_tools():
     test that built one with a few tool groups left every later test receiving
     advice for that model, so assertions on the advice passed or failed by order.
     """
-    from opalabot import tools
+    from opalabotcli import tools
 
     tools.set_orchestrator_tools(None, planning=False)
     yield
@@ -63,11 +63,11 @@ def _no_recorded_orchestrator_tools():
 def _isolated_sandbox_config(monkeypatch, tmp_path_factory):
     """Read the Docker sandbox settings from an empty home in every test.
 
-    `opalabot.sandbox_config` reads `<opalabot home>/sandbox.json` on every
+    `opalabotcli.sandbox_config` reads `<opalabotcli home>/sandbox.json` on every
     command, so a machine whose real settings enable the sandbox sent every
     `run_command` test into Docker (or failed it where Docker is unreachable).
     """
-    from opalabot import sandbox_config
+    from opalabotcli import sandbox_config
 
     home = str(tmp_path_factory.mktemp("sandbox-home"))
     monkeypatch.setattr(sandbox_config, "get_opalabot_home", lambda: home)
@@ -77,11 +77,11 @@ def _isolated_sandbox_config(monkeypatch, tmp_path_factory):
 def _isolated_user_instructions(monkeypatch, tmp_path_factory):
     """Read the user's instructions file from an empty home in every test.
 
-    Every agent prompt carries `<opalabot home>/AGENTS.md` (PROJECT_DESIGN 2.36),
+    Every agent prompt carries `<opalabotcli home>/AGENTS.md` (PROJECT_DESIGN 2.36),
     so the developer's own file would otherwise enter every prompt a test builds
     and measures. Tests of the file write through this path.
     """
-    from opalabot import user_memory
+    from opalabotcli import user_memory
 
     path = tmp_path_factory.mktemp("user-home") / user_memory.USER_INSTRUCTIONS_FILE
     monkeypatch.setattr(user_memory, "user_instructions_path", lambda: path)
@@ -91,14 +91,14 @@ def _isolated_user_instructions(monkeypatch, tmp_path_factory):
 def _isolated_monitors(monkeypatch, tmp_path_factory):
     """Keep monitor state, login services and daemons out of every test.
 
-    Every orchestrator turn takes a chat lease in `<opalabot home>/monitors.db`
+    Every orchestrator turn takes a chat lease in `<opalabotcli home>/monitors.db`
     (`agent_stdin._take_turn_lease`), and registering a monitor starts the
     monitor daemon and installs a login service (`monitors.service`). A test
     must touch neither the real data folder nor the user's systemd/autostart
     configuration, nor leave a daemon running. Spawns are recorded instead of
     made; tests of those paths read `monitors_spawned` or patch further.
     """
-    from opalabot.monitors import service, store
+    from opalabotcli.monitors import service, store
 
     root = tmp_path_factory.mktemp("monitors-home")
     db_path = str(root / "monitors.db")

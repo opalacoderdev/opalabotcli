@@ -12,9 +12,9 @@ import asyncio
 
 import pytest
 
-import opalabot.terminal as T
-from opalabot.project import ProjectStore
-from opalabot.reasoning_effort import (
+import opalabotcli.terminal as T
+from opalabotcli.project import ProjectStore
+from opalabotcli.reasoning_effort import (
     DEFAULT_OFFERED_REASONING_EFFORTS,
     UnsupportedReasoningEffortError,
     effort_is_supported,
@@ -28,14 +28,14 @@ GLM_LEVELS = ["low", "high", "max"]
 @pytest.fixture(autouse=True)
 def _no_leaked_session():
     yield
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
 
     tools._PROJECT_SESSION = None
 
 
 @pytest.fixture
 def catalog(tmp_path, monkeypatch):
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
 
@@ -135,7 +135,7 @@ def test_the_catalog_default_effort_must_be_one_the_model_accepts(catalog):
 
 
 def test_a_supported_override_reaches_the_provider(catalog):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     catalog("openai/glm-5.4", supports_thinking=True, supported_reasoning_efforts=GLM_LEVELS)
     kwargs = get_agent_llm_kwargs("memgpt", model_override="openai/glm-5.4", reasoning_effort_override="high")
@@ -146,7 +146,7 @@ def test_a_supported_override_reaches_the_provider(catalog):
 
 
 def test_an_unsupported_override_fails_before_the_request_naming_the_accepted_levels(catalog):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     catalog("openai/glm-5.4", supports_thinking=True, supported_reasoning_efforts=GLM_LEVELS)
     with pytest.raises(UnsupportedReasoningEffortError) as raised:
@@ -159,7 +159,7 @@ def test_an_unsupported_override_fails_before_the_request_naming_the_accepted_le
 
 
 def test_following_the_catalog_sends_no_effort_and_is_never_refused(catalog):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     catalog("openai/glm-5.4", supports_thinking=True, supported_reasoning_efforts=GLM_LEVELS)
     kwargs = get_agent_llm_kwargs("memgpt", model_override="openai/glm-5.4")
@@ -168,7 +168,7 @@ def test_following_the_catalog_sends_no_effort_and_is_never_refused(catalog):
 
 
 def test_a_model_that_does_not_reason_is_not_checked(catalog):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     catalog("openai/plain", supports_thinking=False, supported_reasoning_efforts=["high"])
     kwargs = get_agent_llm_kwargs("memgpt", model_override="openai/plain", reasoning_effort_override="medium")
@@ -177,7 +177,7 @@ def test_a_model_that_does_not_reason_is_not_checked(catalog):
 
 
 def test_an_undeclared_model_is_sent_whatever_level_was_chosen(catalog):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     catalog("openai/other", supports_thinking=True)
     kwargs = get_agent_llm_kwargs("memgpt", model_override="openai/other", reasoning_effort_override="medium")
@@ -186,7 +186,7 @@ def test_an_undeclared_model_is_sent_whatever_level_was_chosen(catalog):
 
 
 def test_max_travels_as_a_think_level_on_ollama(catalog):
-    from opalabot.config import get_agent_llm_kwargs
+    from opalabotcli.config import get_agent_llm_kwargs
 
     catalog(
         "ollama/glm:cloud", provider="ollama", api_base="http://localhost:11434",
@@ -198,7 +198,7 @@ def test_max_travels_as_a_think_level_on_ollama(catalog):
 
 
 def test_a_chat_at_an_unsupported_level_does_not_reach_the_provider(store, catalog):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
+    from opalabotcli.memgpt_runtime import build_chat_orchestrator
 
     catalog("openai/glm-5.4", supports_thinking=True, supported_reasoning_efforts=GLM_LEVELS)
     store.set_chat_reasoning_effort("myproj", "c1", "medium")
@@ -216,7 +216,7 @@ def test_a_chat_at_an_unsupported_level_does_not_reach_the_provider(store, catal
 
 @pytest.fixture
 def cli(store, monkeypatch):
-    from opalabot.cli_commands import REPLState
+    from opalabotcli.cli_commands import REPLState
 
     said = []
     for level in ("info", "success", "warning", "error"):
@@ -226,7 +226,7 @@ def cli(store, monkeypatch):
 
 
 def _effort(state, *args):
-    from opalabot.cli_commands import _registry
+    from opalabotcli.cli_commands import _registry
 
     return asyncio.run(_registry.dispatch(state, "/effort", list(args)))
 
@@ -262,7 +262,7 @@ def test_the_cli_refuses_a_level_the_model_does_not_accept(store, catalog, cli):
 
 
 def test_the_cli_model_command_reads_the_levels(tmp_path, monkeypatch):
-    from opalabot.cli_catalog import ArgumentError, _MODEL_ALIASES, _MODEL_FIELDS, parse_pairs
+    from opalabotcli.cli_catalog import ArgumentError, _MODEL_ALIASES, _MODEL_FIELDS, parse_pairs
 
     values, _extra = parse_pairs(["efforts=low,high,max"], _MODEL_FIELDS, _MODEL_ALIASES)
     assert values == {"supported_reasoning_efforts": GLM_LEVELS}

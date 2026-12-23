@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot import mcp_plugins
-from opalabot.assetstore import VALID_TYPES, install_asset, list_assets
-from opalabot.connectors import store
+from opalabotcli import mcp_plugins
+from opalabotcli.assetstore import VALID_TYPES, install_asset, list_assets
+from opalabotcli.connectors import store
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -25,14 +25,14 @@ SIDECAR = """mcp_plugin:
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     return tmp_path / "home"
 
 
 @pytest.fixture
 def demo(tmp_path, monkeypatch, home):
     """A plugin in an isolated store; its requirements are empty so no network is needed."""
-    import opalabot.assetstore as assetstore
+    import opalabotcli.assetstore as assetstore
 
     plugins = tmp_path / "store" / "mcp_plugins"
     plugins.mkdir(parents=True)

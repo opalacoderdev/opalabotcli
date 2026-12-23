@@ -11,14 +11,14 @@ import asyncio
 
 import pytest
 
-import opalabot.terminal as T
-from opalabot import agent_stdin
-from opalabot.agent_stdin import (
+import opalabotcli.terminal as T
+from opalabotcli import agent_stdin
+from opalabotcli.agent_stdin import (
     handle_slash_command,
     handle_slash_command_continue,
     list_slash_commands,
 )
-from opalabot.cli_commands import _registry
+from opalabotcli.cli_commands import _registry
 
 
 @pytest.fixture

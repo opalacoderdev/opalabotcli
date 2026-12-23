@@ -12,9 +12,9 @@ import json
 
 import pytest
 
-import opalabot.terminal as T
-from opalabot import cli_catalog, cli_quickstart, models_store, ollama_manager, quickstart
-from opalabot.cli_commands import COMMAND_GROUPS, _registry
+import opalabotcli.terminal as T
+from opalabotcli import cli_catalog, cli_quickstart, models_store, ollama_manager, quickstart
+from opalabotcli.cli_commands import COMMAND_GROUPS, _registry
 
 LOCAL_ID = "ollama/lfm2.5-thinking:latest"
 OPENCODE_ID = "openai/claude-haiku-5-5"

@@ -18,10 +18,10 @@ from prompt_toolkit.application import create_app_session
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
-import opalabot.terminal as T
-from opalabot import cli, cli_render, turn_markers
-from opalabot.cli_commands import REPLState
-from opalabot.project import ProjectStore
+import opalabotcli.terminal as T
+from opalabotcli import cli, cli_render, turn_markers
+from opalabotcli.cli_commands import REPLState
+from opalabotcli.project import ProjectStore
 
 _PROBE = textwrap.dedent(
     """
@@ -31,9 +31,9 @@ _PROBE = textwrap.dedent(
     from prompt_toolkit.input import create_pipe_input
     from prompt_toolkit.output import DummyOutput
 
-    from opalabot import cli, cli_render
-    from opalabot.cli_commands import REPLState
-    from opalabot.project import ProjectStore
+    from opalabotcli import cli, cli_render
+    from opalabotcli.cli_commands import REPLState
+    from opalabotcli.project import ProjectStore
 
     root = sys.argv[1]
     store = ProjectStore(db_path=os.path.join(root, "s.db"))
@@ -69,7 +69,7 @@ def test_the_open_prompt_imports_nothing_while_the_stack_loads(tmp_path):
     result = subprocess.run(
         [sys.executable, "-c", _PROBE, str(tmp_path)],
         capture_output=True, text=True, timeout=120,
-        env={**__import__("os").environ, "OPALABOT_HOME": str(tmp_path / "home")},
+        env={**__import__("os").environ, "OPALABOTCLI_HOME": str(tmp_path / "home")},
     )
     assert result.returncode == 0, result.stderr
     report = json.loads(result.stdout.strip().splitlines()[-1])
@@ -96,7 +96,7 @@ def test_a_failed_load_is_reported_to_whoever_waits():
 
 @pytest.fixture
 def repl(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     store = ProjectStore(db_path=str(tmp_path / "s.db"))
     project = store.create(name="p", mode="auto", model="m", project_name="P", project_path=str(tmp_path))
     state = REPLState(project, store, renderer=cli_render.TerminalEventRenderer())
@@ -126,7 +126,7 @@ EXIT_LINE = "/exit\r"
 
 
 def test_the_first_line_waits_for_the_load_then_attaches(repl, monkeypatch):
-    from opalabot import agent_stdin
+    from opalabotcli import agent_stdin
 
     attached = []
     monkeypatch.setattr(cli, "attach_agent_stack", lambda state: attached.append(state))
@@ -145,7 +145,7 @@ def test_the_first_line_waits_for_the_load_then_attaches(repl, monkeypatch):
 
 
 def test_exit_needs_no_agent(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     store = ProjectStore(db_path=str(tmp_path / "s.db"))
     project = store.create(name="p", mode="auto", model="m", project_name="P", project_path=str(tmp_path))
     state = REPLState(project, store, renderer=cli_render.TerminalEventRenderer())
@@ -164,7 +164,7 @@ def test_exit_needs_no_agent(tmp_path, monkeypatch):
 
 
 def test_agent_stdin_still_exports_the_turn_markers():
-    from opalabot import agent_stdin
+    from opalabotcli import agent_stdin
 
     assert agent_stdin.TURN_MARKERS is turn_markers.TURN_MARKERS
     assert agent_stdin.unfinished_turn_content is turn_markers.unfinished_turn_content

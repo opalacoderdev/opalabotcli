@@ -11,13 +11,13 @@ import tarfile
 
 import pytest
 
-from opalabot import document_exporter, external_tools
+from opalabotcli import document_exporter, external_tools
 
 
 @pytest.fixture
 def home(monkeypatch, tmp_path):
     home = tmp_path / "opalabot-home"
-    monkeypatch.setenv("OPALABOT_HOME", str(home))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(home))
     monkeypatch.setattr(external_tools.sys, "platform", "linux")
     return home
 

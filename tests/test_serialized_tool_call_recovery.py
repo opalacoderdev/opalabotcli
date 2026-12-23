@@ -25,13 +25,13 @@ Both are widened here.
 
 import pytest
 
-from opalabot.agent_stdin import _has_unfenced_tool_call_payload
-from opalabot.memgpt_runtime import (
+from opalabotcli.agent_stdin import _has_unfenced_tool_call_payload
+from opalabotcli.memgpt_runtime import (
     _NATIVE_TOOL_CALL_REMINDER,
     _needs_native_tool_call_reminder,
     build_chat_orchestrator,
 )
-from opalabot.project import ProjectData
+from opalabotcli.project import ProjectData
 
 
 # ── 1. The prompt reminder reaches the orchestrator ──────────────────────────
@@ -200,17 +200,17 @@ def test_announced_intent_without_json_is_not_flagged():
 
 
 def test_breaker_is_bounded():
-    from opalabot.agent_stdin import SERIALIZED_TOOL_CALL_MAX_CORRECTION_ATTEMPTS
+    from opalabotcli.agent_stdin import SERIALIZED_TOOL_CALL_MAX_CORRECTION_ATTEMPTS
 
     assert 1 <= SERIALIZED_TOOL_CALL_MAX_CORRECTION_ATTEMPTS <= 3
 
 
 def test_corrective_prompt_and_failure_message_are_localized():
-    from opalabot.agent_stdin import (
+    from opalabotcli.agent_stdin import (
         _serialized_tool_call_failure_message,
         _serialized_tool_call_retry_prompt,
     )
-    from opalabot.i18n import set_lang
+    from opalabotcli.i18n import set_lang
 
     for lang in ("en", "pt"):
         set_lang(lang)
@@ -223,7 +223,7 @@ def test_corrective_prompt_and_failure_message_are_localized():
 
 def test_rejected_payload_goes_to_diagnostics_not_the_chat(monkeypatch):
     """Discarding the text with no trace makes a false positive undebuggable."""
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
 
     events = []
     monkeypatch.setattr(stdin_mod, "print_event", lambda ev, data: events.append((ev, data)))
@@ -261,7 +261,7 @@ def _correct(scripted_first, scripted_rest, monkeypatch):
     import asyncio
     import contextlib
 
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
 
     monkeypatch.setattr(stdin_mod, "print_event", lambda *a, **k: None)
     monkeypatch.setattr(stdin_mod, "apply_meta_params", lambda *a, **k: contextlib.nullcontext())
@@ -291,7 +291,7 @@ def test_the_corrected_run_output_travels_with_its_response(monkeypatch):
     import contextlib
     from types import SimpleNamespace
 
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
 
     monkeypatch.setattr(stdin_mod, "print_event", lambda *a, **k: None)
     monkeypatch.setattr(stdin_mod, "apply_meta_params", lambda *a, **k: contextlib.nullcontext())
@@ -349,7 +349,7 @@ def test_an_unrecoverable_model_fails_loudly_instead_of_showing_json(monkeypatch
 
 
 def test_the_breaker_stops_after_the_configured_attempts(monkeypatch):
-    from opalabot.agent_stdin import SERIALIZED_TOOL_CALL_MAX_CORRECTION_ATTEMPTS
+    from opalabotcli.agent_stdin import SERIALIZED_TOOL_CALL_MAX_CORRECTION_ATTEMPTS
     import pytest as _pytest
 
     payload = '{"name": "read_file", "arguments": {"path": "a.tex"}}'
@@ -357,7 +357,7 @@ def test_the_breaker_stops_after_the_configured_attempts(monkeypatch):
     import asyncio
     import contextlib
 
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
 
     monkeypatch.setattr(stdin_mod, "print_event", lambda *a, **k: None)
     monkeypatch.setattr(stdin_mod, "apply_meta_params", lambda *a, **k: contextlib.nullcontext())

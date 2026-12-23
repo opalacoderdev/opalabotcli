@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot import models_store
-from opalabot.provider_models import ProviderModelsError, list_provider_models
+from opalabotcli import models_store
+from opalabotcli.provider_models import ProviderModelsError, list_provider_models
 
 
 def scripted_http(answers):

@@ -15,10 +15,10 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot import catalog_agent_tools, cli_catalog, context_discovery, models_store
-from opalabot.agent_stdin import _friendly_llm_error
-from opalabot.i18n import set_lang
-from opalabot.ollama_model_check import check_model, check_models
+from opalabotcli import catalog_agent_tools, cli_catalog, context_discovery, models_store
+from opalabotcli.agent_stdin import _friendly_llm_error
+from opalabotcli.i18n import set_lang
+from opalabotcli.ollama_model_check import check_model, check_models
 
 REFUSAL = (
     'litellm.BadRequestError: Ollama_chatException - {"error":"%s does not support tools"}\n\n'

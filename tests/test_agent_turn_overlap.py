@@ -13,8 +13,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import opalabot.agent_stdin as stdin_mod
-import opalabot.terminal as T
+import opalabotcli.agent_stdin as stdin_mod
+import opalabotcli.terminal as T
 
 
 def _hooks():

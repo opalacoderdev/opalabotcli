@@ -7,7 +7,7 @@ import sys
 import pytest
 from PIL import Image
 
-from opalabot import win_clipboard
+from opalabotcli import win_clipboard
 
 
 def test_line_ends_are_converted_both_ways_like_qt_did():

@@ -15,11 +15,11 @@ import urllib.request
 
 import pytest
 
-from opalabot import cli_catalog, context_discovery, models_store, openrouter_oauth
-from opalabot.cli_commands import REPLState
-from opalabot import loopback_oauth as oauth
-from opalabot import net_transport as transport
-from opalabot.loopback_oauth import OAuthAuthorizationError
+from opalabotcli import cli_catalog, context_discovery, models_store, openrouter_oauth
+from opalabotcli.cli_commands import REPLState
+from opalabotcli import loopback_oauth as oauth
+from opalabotcli import net_transport as transport
+from opalabotcli.loopback_oauth import OAuthAuthorizationError
 
 
 @pytest.fixture

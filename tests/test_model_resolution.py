@@ -7,18 +7,18 @@ from unittest.mock import patch
 
 import pytest
 
-from opalabot import config
+from opalabotcli import config
 
 
 @pytest.fixture(autouse=True)
 def _isolated(tmp_path, monkeypatch):
-    """No agents.yaml, no OPALABOT_MODEL, no session, no catalog default, no queued notice."""
-    import opalabot.tools as tools_mod
+    """No agents.yaml, no OPALABOTCLI_MODEL, no session, no catalog default, no queued notice."""
+    import opalabotcli.tools as tools_mod
 
-    monkeypatch.delenv("OPALABOT_MODEL", raising=False)
+    monkeypatch.delenv("OPALABOTCLI_MODEL", raising=False)
     monkeypatch.setattr(config, "_agents_yaml_files", lambda: [])
     monkeypatch.setattr(tools_mod, "_PROJECT_SESSION", None)
-    monkeypatch.setattr("opalabot.models_store.get_default_model_id", lambda: "")
+    monkeypatch.setattr("opalabotcli.models_store.get_default_model_id", lambda: "")
     config.drain_model_notices()
     yield
     config.drain_model_notices()
@@ -56,17 +56,17 @@ def test_agents_yaml_is_the_last_resort_and_is_announced(monkeypatch, tmp_path, 
 
 
 def test_opalabot_model_env_is_a_file_level_fallback(monkeypatch):
-    monkeypatch.setenv("OPALABOT_MODEL", "env/model")
+    monkeypatch.setenv("OPALABOTCLI_MODEL", "env/model")
     assert config.get_agent_model("orchestrator") == "env/model"
-    assert "OPALABOT_MODEL" in config.drain_model_notices()[0]
+    assert "OPALABOTCLI_MODEL" in config.drain_model_notices()[0]
 
 
 def test_resolve_agent_model_order(monkeypatch, tmp_path):
-    import opalabot.tools as tools_mod
+    import opalabotcli.tools as tools_mod
 
     _yaml(monkeypatch, tmp_path, {"default": "file/default"})
     # No session: the catalog's global default comes before the file.
-    monkeypatch.setattr("opalabot.models_store.get_default_model_id", lambda: "global/m")
+    monkeypatch.setattr("opalabotcli.models_store.get_default_model_id", lambda: "global/m")
     assert config.resolve_agent_model("orchestrator") == "global/m"
     # A session: its chat model (chat, project, global) comes first.
     monkeypatch.setattr(tools_mod, "_PROJECT_SESSION", SimpleNamespace(active_model="chat/m", active_worker_model=""))
@@ -78,7 +78,7 @@ def test_resolve_agent_model_order(monkeypatch, tmp_path):
 
 
 def test_session_without_any_model_falls_to_file_then_nothing(monkeypatch, tmp_path):
-    import opalabot.tools as tools_mod
+    import opalabotcli.tools as tools_mod
 
     monkeypatch.setattr(tools_mod, "_PROJECT_SESSION", SimpleNamespace(active_model="", active_worker_model=""))
     assert config.resolve_agent_model("orchestrator") == ""
@@ -104,8 +104,8 @@ def test_notices_inside_a_collecting_block_stay_with_that_operation(monkeypatch,
 @pytest.mark.asyncio
 async def test_a_chat_title_never_borrows_the_open_session_model(monkeypatch, tmp_path):
     """The caller resolved the titled chat's model; the open session may be another project."""
-    import opalabot.tools as tools_mod
-    from opalabot import chat_title
+    import opalabotcli.tools as tools_mod
+    from opalabotcli import chat_title
 
     monkeypatch.setattr(tools_mod, "_PROJECT_SESSION", SimpleNamespace(active_model="other/project-model"))
     with pytest.raises(config.NoModelConfigured):

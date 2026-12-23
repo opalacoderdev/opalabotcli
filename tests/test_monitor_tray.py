@@ -1,4 +1,4 @@
-"""The monitor daemon's tray icon (opalabot/monitors/tray.py, PROJECT_DESIGN 2.24)."""
+"""The monitor daemon's tray icon (opalabotcli/monitors/tray.py, PROJECT_DESIGN 2.24)."""
 from __future__ import annotations
 
 import asyncio
@@ -9,10 +9,10 @@ import sys
 
 import pytest
 
-from opalabot.monitors import service, tray
-from opalabot.monitors import store as st
-from opalabot.monitors.daemon import MonitorDaemon
-from opalabot.monitors.spec import normalize_spec
+from opalabotcli.monitors import service, tray
+from opalabotcli.monitors import store as st
+from opalabotcli.monitors.daemon import MonitorDaemon
+from opalabotcli.monitors.spec import normalize_spec
 
 
 class Clock:
@@ -317,12 +317,12 @@ def test_the_icon_reports_a_desktop_without_a_tray(tmp_path):
     pytest.importorskip("PyQt6.QtWidgets")
     code = (
         "import sys\n"
-        "from opalabot.monitors import service, tray\n"
+        "from opalabotcli.monitors import service, tray\n"
         f"service.monitors_dir = lambda: {str(tmp_path)!r}\n"
         "tray.TRAY_WAIT_SECONDS = 0\n"
         "sys.exit(tray.run_tray(1))\n"
     )
-    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "OPALABOT_HOME": str(tmp_path / "home")}
+    env = {**os.environ, "QT_QPA_PLATFORM": "offscreen", "OPALABOTCLI_HOME": str(tmp_path / "home")}
     result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60,
                             env=env, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     assert result.returncode == tray.EXIT_NO_TRAY, result.stdout + result.stderr
@@ -342,7 +342,7 @@ def test_a_second_icon_does_not_start(tmp_path, monkeypatch):
 # ── Windows: the icon is WinForms, not Qt ───────────────────────────────────
 
 def test_the_toolkit_probe_follows_the_platform(monkeypatch):
-    from opalabot.monitors import tray_windows
+    from opalabotcli.monitors import tray_windows
 
     monkeypatch.setattr(tray_windows, "toolkit_available", lambda: (False, "pythonnet is not installed"))
     monkeypatch.setattr(tray, "qt_available", lambda: (True, ""))
@@ -358,7 +358,7 @@ def test_the_supervisor_probes_the_platform_toolkit_by_default(mstore, tmp_path)
 
 
 def test_the_windows_tooltip_is_cut_to_what_notifyicon_accepts():
-    from opalabot.monitors.tray_windows import NOTIFY_TEXT_LIMIT, notify_text
+    from opalabotcli.monitors.tray_windows import NOTIFY_TEXT_LIMIT, notify_text
 
     assert notify_text("OpalaBot\n2 active") == "OpalaBot\n2 active"
     long = "x" * 200
@@ -369,14 +369,14 @@ def test_the_windows_tooltip_is_cut_to_what_notifyicon_accepts():
 def _run_windows_icon(tmp_path, daemon_seconds: float) -> subprocess.CompletedProcess:
     code = (
         "import subprocess, sys\n"
-        "from opalabot.monitors import service, tray\n"
+        "from opalabotcli.monitors import service, tray\n"
         f"service.monitors_dir = lambda: {str(tmp_path)!r}\n"
         f"daemon = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep({daemon_seconds})'])\n"
         "if not daemon_seconds_positive:\n"
         "    daemon.wait()\n"
         "sys.exit(tray.run_tray(daemon.pid))\n"
     ).replace("daemon_seconds_positive", str(daemon_seconds > 0))
-    env = {**os.environ, "OPALABOT_HOME": str(tmp_path / "home")}
+    env = {**os.environ, "OPALABOTCLI_HOME": str(tmp_path / "home")}
     return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=90,
                           env=env, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 

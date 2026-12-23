@@ -13,8 +13,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot import models_store
-from opalabot.project import ChatNotFoundError, ProjectStore, resolve_chat_models
+from opalabotcli import models_store
+from opalabotcli.project import ChatNotFoundError, ProjectStore, resolve_chat_models
 
 
 @pytest.fixture
@@ -41,7 +41,7 @@ def _flags(catalog):
 @pytest.fixture(autouse=True)
 def _no_leaked_session():
     yield
-    import opalabot.tools as tools
+    import opalabotcli.tools as tools
 
     tools._PROJECT_SESSION = None
 
@@ -136,7 +136,7 @@ def test_the_free_openrouter_model_does_not_displace_an_existing_default(catalog
 
 
 def _fake_local_ollama(monkeypatch, names):
-    monkeypatch.setattr("opalabot.ollama_manager.check_ollama_status", lambda: {"installed": True})
+    monkeypatch.setattr("opalabotcli.ollama_manager.check_ollama_status", lambda: {"installed": True})
     payload = json.dumps({"models": [{"name": n} for n in names]}).encode()
 
     class FakeResponse:
@@ -276,7 +276,7 @@ def test_a_branch_keeps_the_models_of_the_chat_it_came_from(store):
 
 
 def test_the_chat_orchestrator_is_built_on_the_resolved_model(store):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
+    from opalabotcli.memgpt_runtime import build_chat_orchestrator
 
     store.set_chat_model("p", "c1", "model", "ollama/chat")
 
@@ -288,7 +288,7 @@ def test_the_chat_orchestrator_is_built_on_the_resolved_model(store):
 
 
 def _run(monkeypatch, store, chat_id):
-    import opalabot.agent_stdin as stdin_mod
+    import opalabotcli.agent_stdin as stdin_mod
 
     events = []
 

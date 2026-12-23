@@ -17,8 +17,8 @@ import time
 
 import pytest
 
-from opalabot import agent_stdin
-from opalabot.project import ProjectStore
+from opalabotcli import agent_stdin
+from opalabotcli.project import ProjectStore
 
 
 @pytest.fixture
@@ -169,7 +169,7 @@ def test_status_lines_and_each_agents_reasoning_stay_apart(turn):
 
 def test_the_segment_keeps_the_turns_running_token_count(turn, monkeypatch):
     store, project = turn
-    from opalabot.thought_context import ThoughtTokenMeter
+    from opalabotcli.thought_context import ThoughtTokenMeter
 
     monkeypatch.setattr(agent_stdin, "_ACTIVE_THOUGHT_METER", ThoughtTokenMeter(""))
     for token in ["one", " two", " three"]:

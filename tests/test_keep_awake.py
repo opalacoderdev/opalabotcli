@@ -15,9 +15,9 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-import opalabot.agent_stdin as stdin_mod
-from opalabot import keep_awake
-from opalabot.keep_awake import SleepInhibitor, backend_for_platform
+import opalabotcli.agent_stdin as stdin_mod
+from opalabotcli import keep_awake
+from opalabotcli.keep_awake import SleepInhibitor, backend_for_platform
 
 
 class FakeBackend:

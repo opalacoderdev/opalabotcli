@@ -25,8 +25,8 @@ def _result(raw):
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    from opalabot import sandbox_config
-    from opalabot.tools import set_project_context
+    from opalabotcli import sandbox_config
+    from opalabotcli.tools import set_project_context
 
     monkeypatch.setattr(sandbox_config, "is_enabled", lambda: False)
     set_project_context(SimpleNamespace(project_path=str(tmp_path)))
@@ -37,14 +37,14 @@ def project(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("shell,expected", [("", "powershell"), ("PowerShell", "powershell"), ("cmd", "cmd")])
 def test_windows_defaults_to_powershell_and_accepts_cmd(shell, expected):
-    from opalabot.tools import _command_shell
+    from opalabotcli.tools import _command_shell
 
     assert _command_shell(shell, windows=True, sandbox=False) == expected
 
 
 @pytest.mark.parametrize("windows,sandbox", [(False, False), (True, True)])
 def test_sh_hosts_refuse_a_windows_shell_by_name(windows, sandbox):
-    from opalabot.tools import _command_shell
+    from opalabotcli.tools import _command_shell
 
     assert _command_shell("", windows=windows, sandbox=sandbox) == "sh"
     with pytest.raises(ValueError) as error:
@@ -53,7 +53,7 @@ def test_sh_hosts_refuse_a_windows_shell_by_name(windows, sandbox):
 
 
 def test_an_unknown_shell_is_refused_with_the_choices():
-    from opalabot.tools import _command_shell
+    from opalabotcli.tools import _command_shell
 
     with pytest.raises(ValueError) as error:
         _command_shell("bash", windows=True, sandbox=False)
@@ -61,7 +61,7 @@ def test_an_unknown_shell_is_refused_with_the_choices():
 
 
 def test_the_description_names_the_shell_and_the_file_tool_rule():
-    from opalabot.tools import _run_cmd_desc
+    from opalabotcli.tools import _run_cmd_desc
 
     assert "When write_file is among your tools" in _run_cmd_desc
     assert "NEVER use echo/printf/cat to write file content" not in _run_cmd_desc
@@ -81,7 +81,7 @@ def test_the_description_names_the_shell_and_the_file_tool_rule():
     ("Remove-Item x", False),
 ])
 def test_only_a_plain_read_command_skips_approval(command, read_only):
-    from opalabot.tools import _is_read_only_shell_command
+    from opalabotcli.tools import _is_read_only_shell_command
 
     assert _is_read_only_shell_command(command) is read_only
 
@@ -90,7 +90,7 @@ def test_only_a_plain_read_command_skips_approval(command, read_only):
 
 @windows_only
 def test_a_multi_line_here_string_writes_the_file_verbatim(project):
-    from opalabot.tools import run_command
+    from opalabotcli.tools import run_command
 
     text = "\\documentclass{book}\nA ``citação'' e $x^2$.\n\\end{document}"
     result = _result(_call(run_command, f"@'\n{text}\n'@ | Set-Content -Path main.tex"))
@@ -101,7 +101,7 @@ def test_a_multi_line_here_string_writes_the_file_verbatim(project):
 
 @windows_only
 def test_accented_output_and_redirection_are_utf8(project):
-    from opalabot.tools import run_command
+    from opalabotcli.tools import run_command
 
     result = _result(_call(run_command, 'echo "Limitações"\necho "Seção" > out.txt'))
     assert result["stdout"] == "Limitações"
@@ -110,7 +110,7 @@ def test_accented_output_and_redirection_are_utf8(project):
 
 @windows_only
 def test_exit_codes_follow_the_last_statement(project):
-    from opalabot.tools import run_command
+    from opalabotcli.tools import run_command
 
     exe = sys.executable
     assert _result(_call(run_command, f'& "{exe}" -c "import sys; sys.exit(3)"'))["exit_code"] == 3
@@ -122,7 +122,7 @@ def test_exit_codes_follow_the_last_statement(project):
 
 @windows_only
 def test_a_chain_with_and_and_gets_a_hint(project):
-    from opalabot.tools import run_command
+    from opalabotcli.tools import run_command
 
     result = _result(_call(run_command, "cd . && echo ok"))
     assert result["exit_code"] != 0
@@ -132,7 +132,7 @@ def test_a_chain_with_and_and_gets_a_hint(project):
 
 @windows_only
 def test_a_quoted_program_path_gets_a_hint(project):
-    from opalabot.tools import run_command
+    from opalabotcli.tools import run_command
 
     result = _result(_call(run_command, f'"{sys.executable}" -c "print(1)"'))
     assert result["exit_code"] != 0
@@ -143,7 +143,7 @@ def test_a_quoted_program_path_gets_a_hint(project):
 
 @windows_only
 def test_cmd_runs_a_one_line_command(project):
-    from opalabot.tools import run_command
+    from opalabotcli.tools import run_command
 
     result = _result(_call(run_command, "echo hi && echo there", shell="cmd"))
     assert result["exit_code"] == 0
@@ -152,7 +152,7 @@ def test_cmd_runs_a_one_line_command(project):
 
 @windows_only
 def test_cmd_refuses_a_multi_line_command_instead_of_dropping_lines(project):
-    from opalabot.tools import run_command
+    from opalabotcli.tools import run_command
 
     command = 'echo "\\documentclass{book}\n\\end{document}" > main.tex'
     with pytest.raises(ValueError) as error:
@@ -163,6 +163,6 @@ def test_cmd_refuses_a_multi_line_command_instead_of_dropping_lines(project):
 
 @windows_only
 def test_cmd_accepts_a_trailing_line_break(project):
-    from opalabot.tools import run_command
+    from opalabotcli.tools import run_command
 
     assert _result(_call(run_command, "echo hi\n", shell="cmd"))["stdout"] == "hi"

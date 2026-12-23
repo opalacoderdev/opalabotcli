@@ -15,7 +15,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from opalabot.project import ProjectStore
+from opalabotcli.project import ProjectStore
 
 
 @pytest.fixture

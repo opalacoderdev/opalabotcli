@@ -15,7 +15,7 @@ file contract with the desktop is [chats_export.md](chats_export.md).
 | What the app is | A standalone companion: chat, and continue a project's conversations and read its files. No backend of its own. |
 | What needs a Google account | Only projects. The app opens on its own chats, kept on the phone (see *Chats without a project*). |
 | Where a project's data comes from | The project folder the desktop mirrors to Google Drive (`OpalaBot/<project>/`). |
-| How its conversations reach the desktop | A per-device journal (`.opalabot/session/devices/<id>.json`), never `chats.json`. |
+| How its conversations reach the desktop | A per-device journal (`.opalabotcli/session/devices/<id>.json`), never `chats.json`. |
 | Agent | A small JavaScript loop in the app, not the desktop's MemGPT orchestrator. |
 | Tools | In a project, the same for every model, with no per-model feature choice: `list_files`, `read_file`, `search_files`, `edit_file`, `create_file`, `web_search`, `fetch_page`. Writes need approval, as on the desktop. |
 | Web search | OpalaBot's own by default, no key: a metasearch of DuckDuckGo Lite, Bing and Wikipedia, and the desktop's LLM search engine on the chat's model when they find nothing. That LLM search can also be chosen on its own (*OpalaBot LLM search*, the desktop's `llm_rag` provider): no engine is asked. A search API with a key typed on the phone (Brave Search, Tavily, Ollama) can be chosen instead, or search turned off. A chosen API without its key → the tool says so; no other service is tried. |
@@ -30,7 +30,7 @@ file contract with the desktop is [chats_export.md](chats_export.md).
 | Trying again | A question left without an answer (the turn failed, was stopped, or the app closed) is answered again in place: only the new answer is written, as the desktop's *Try again* reuses the stored question. |
 | Retrying an answered turn, editing a question | Continue in a **branch**: a new chat holding a copy of the conversation up to that point, then the turn. A journal cannot supersede a row (chats_export.md §4.2), so the answer already shared with the desktop stays; the action says so. The desktop's own *Branch from here* and *edit an earlier message* work the same way. |
 | Message options | Each message's ⋯ menu: Copy, Try again in a new chat, Edit and send (questions), Branch from here. |
-| External agents' conversations | Claude Code and Antigravity CLI sessions the desktop copied into `.opalabot/session/external/` (chats_export.md §7; off on the desktop by default) are listed with the agent's name and opened **read-only**: the user's messages, the answers and the tool lines under each answer, no input box, because the phone cannot drive a CLI on the computer. Their ⋯ menu offers Copy and *Continue from here*; the footer offers *Continue in a new chat*. Both branch into a phone chat holding a copy (tool lines folded into the text) answered by the phone's model; nothing reaches the CLI. A newer format or an unreadable file is reported, never guessed at. |
+| External agents' conversations | Claude Code and Antigravity CLI sessions the desktop copied into `.opalabotcli/session/external/` (chats_export.md §7; off on the desktop by default) are listed with the agent's name and opened **read-only**: the user's messages, the answers and the tool lines under each answer, no input box, because the phone cannot drive a CLI on the computer. Their ⋯ menu offers Copy and *Continue from here*; the footer offers *Continue in a new chat*. Both branch into a phone chat holding a copy (tool lines folded into the text) answered by the phone's model; nothing reaches the CLI. A newer format or an unreadable file is reported, never guessed at. |
 | Tablets | At 720 px and wider, the first screen and a project show their list beside the open chat or file; below that, screens stack as on a phone. The list is locked while a turn runs, as the full-screen chat is on a phone. Sheets become centred dialogs from 600 px, and conversations, settings and the project list keep a readable column width. Ctrl/⌘+Enter sends from a hardware keyboard. |
 | Stack | React 18 + Vite + Capacitor 8, JavaScript like `gui_src/`, the same Markdown/KaTeX libraries and versions. |
 | Location | `mobile/` in this repository, with its own CI workflow and `mobile-v*` tags. |
@@ -94,7 +94,7 @@ engines fail. The phone keeps that shape (`agent/builtinSearch.js`):
 - **Fallback**: when every engine fails or comes back empty — a blocked
   engine and an empty one look alike, as on the desktop — the chat's own model
   becomes the search engine: it starts from the desktop's bundled seed portals
-  (`opalabot/web_rag_seeds.json`, imported at build time), adds authoritative
+  (`opalabotcli/web_rag_seeds.json`, imported at build time), adds authoritative
   sites it knows, reads pages with a fetch limited to 5 pages and one visit
   per URL, and answers a JSON list of results. When it gives no usable JSON,
   the pages it read are the results, else the seeds, as on the desktop. The
@@ -189,7 +189,7 @@ for the orchestrator (`external_turns`, [chats_export.md §5](chats_export.md)).
 | Question | Decision |
 | --- | --- |
 | API | Google Identity Services `AuthorizationClient` (`play-services-auth` 22.0.0), scope `drive.file` only. |
-| Client id in code | None. Android OAuth clients are matched by package name (`com.opalacoder.opalabot`) and signing-certificate SHA-1. |
+| Client id in code | None. Android OAuth clients are matched by package name (`com.opalacoder.opalabotcli`) and signing-certificate SHA-1. |
 | Which Cloud project | **The same one as the desktop's bundled client.** `drive.file` grants access per application, and Google identifies the application by Cloud project number (the Picker's `setAppId` is "the Cloud project number"). A client in another project would see an empty `OpalaBot` folder. |
 | Tokens | One hour; kept in memory for 50 minutes; a 401 clears the cached token and authorizes again silently. |
 | Refresh tokens | None on the device, as Google recommends. |
@@ -245,7 +245,7 @@ re-reads the file's md5 from Drive and refuses when it changed since it was read
 (and, for a create, when a file with that name appeared). Drive v3 has no
 conditional write, so this narrows the window to one round trip; a desktop that
 edits in that window still loses nothing, because its sync engine sees both
-sides changed and keeps a conflict copy. Nothing under `.opalabot/` is writable.
+sides changed and keeps a conflict copy. Nothing under `.opalabotcli/` is writable.
 
 ## Open items
 

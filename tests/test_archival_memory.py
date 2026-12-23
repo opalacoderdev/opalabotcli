@@ -6,13 +6,13 @@ import pytest
 
 chromadb = pytest.importorskip("chromadb")
 
-from opalabot import archival  # noqa: E402
+from opalabotcli import archival  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def _isolated_archival(tmp_path, monkeypatch):
     """Point the store at a temp home and reset both module singletons."""
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path))
     importlib.reload(archival)
     yield
     archival._chroma_client = None
@@ -113,14 +113,14 @@ def test_an_explicit_thread_count_is_requested(tmp_path, monkeypatch):
     Leaving it unset is what produced one "Operation not permitted" error line
     per thread inside a sandbox that denies CPU affinity.
     """
-    monkeypatch.setenv("OPALABOT_EMBEDDING_THREADS", "2")
+    monkeypatch.setenv("OPALABOTCLI_EMBEDDING_THREADS", "2")
     assert archival._onnx_intra_op_threads() == 2
 
-    monkeypatch.setenv("OPALABOT_EMBEDDING_THREADS", "not-a-number")
+    monkeypatch.setenv("OPALABOTCLI_EMBEDDING_THREADS", "not-a-number")
     assert archival._onnx_intra_op_threads() >= 1
 
     # 0 is the documented escape hatch back to Chroma's untuned default.
-    monkeypatch.setenv("OPALABOT_EMBEDDING_THREADS", "0")
+    monkeypatch.setenv("OPALABOTCLI_EMBEDDING_THREADS", "0")
     archival._embedding_function = None
     assert archival._get_embedding_function() is None
 

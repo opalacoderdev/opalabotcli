@@ -57,7 +57,7 @@ class _FakeCollection:
 
 class TestWebRagStore(unittest.TestCase):
     def test_index_and_search_seeds_deduplicates_and_tracks_ttl(self):
-        from opalabot.llm_web_search import WebRagStore
+        from opalabotcli.llm_web_search import WebRagStore
 
         col = _FakeCollection()
         store = WebRagStore(collection=col)
@@ -96,7 +96,7 @@ class TestWebRagStore(unittest.TestCase):
         self.assertIn("fetched_at", fresh_seed)
 
     def test_reindexing_same_url_replaces_stale_chunks(self):
-        from opalabot.llm_web_search import WebRagStore
+        from opalabotcli.llm_web_search import WebRagStore
 
         col = _FakeCollection()
         store = WebRagStore(collection=col)
@@ -121,7 +121,7 @@ class TestWebRagStore(unittest.TestCase):
 
 class TestFetchPageAndLoopGuards(unittest.TestCase):
     def test_rejects_non_http_schemes(self):
-        from opalabot.llm_web_search import WebSearchSession, WebRagStore
+        from opalabotcli.llm_web_search import WebSearchSession, WebRagStore
 
         session = WebSearchSession(store=WebRagStore(collection=_FakeCollection()), max_pages=3)
         res_file = session.fetch_page("file:///etc/passwd")
@@ -130,7 +130,7 @@ class TestFetchPageAndLoopGuards(unittest.TestCase):
         self.assertIn("only http", res_js.lower())
 
     def test_fetch_page_extracts_text_links_and_indexes_into_rag(self):
-        from opalabot.llm_web_search import WebSearchSession, WebRagStore
+        from opalabotcli.llm_web_search import WebSearchSession, WebRagStore
 
         html = b"""
         <html>
@@ -181,7 +181,7 @@ class TestFetchPageAndLoopGuards(unittest.TestCase):
         self.assertGreaterEqual(col.count(), 1)
 
     def test_loop_prevention_visited_dedup_and_max_pages_budget(self):
-        from opalabot.llm_web_search import WebSearchSession, WebRagStore
+        from opalabotcli.llm_web_search import WebSearchSession, WebRagStore
 
         calls = []
 
@@ -221,7 +221,7 @@ class TestFetchPageAndLoopGuards(unittest.TestCase):
 
 class TestLlmWebSearchEngine(unittest.TestCase):
     def test_llm_web_search_uses_seeds_and_project_model_via_agenticblocks(self):
-        from opalabot.llm_web_search import WebRagStore, llm_web_search
+        from opalabotcli.llm_web_search import WebRagStore, llm_web_search
 
         col = _FakeCollection()
         store = WebRagStore(collection=col)
@@ -264,17 +264,17 @@ class TestLlmWebSearchEngine(unittest.TestCase):
         fake_ab_llm = types.ModuleType("agenticblocks.blocks.llm")
         fake_ab_core = types.ModuleType("agenticblocks.core")
 
-        fake_compat_mod = types.ModuleType("opalabot.litellm_compat")
+        fake_compat_mod = types.ModuleType("opalabotcli.litellm_compat")
         fake_compat_mod.wrap_agent_litellm_compat = lambda agent: agent
 
-        fake_config_mod = types.ModuleType("opalabot.config")
+        fake_config_mod = types.ModuleType("opalabotcli.config")
         fake_config_mod.get_opalabot_home = lambda: "/tmp"
         fake_config_mod.get_agent_llm_kwargs = lambda role, **kw: {"temperature": 0.2}
         fake_config_mod.resolve_model_route = lambda m, kw: m
         fake_config_mod.normalize_ollama_api_base_for_litellm = lambda m, b: b
         fake_config_mod.NO_MODEL_CONFIGURED_HINT = "Choose a model."
 
-        import opalabot.tools as tools_mod
+        import opalabotcli.tools as tools_mod
         chat_session = SimpleNamespace(model="", active_model="openrouter/some-chat-model")
         # The chat's model, as config.resolve_agent_model reads it from the session.
         fake_config_mod.resolve_agent_model = (
@@ -288,8 +288,8 @@ class TestLlmWebSearchEngine(unittest.TestCase):
             "agenticblocks.blocks": fake_ab_blocks,
             "agenticblocks.blocks.llm": fake_ab_llm,
             "agenticblocks.blocks.llm.agent": fake_agent_mod,
-            "opalabot.litellm_compat": fake_compat_mod,
-            "opalabot.config": fake_config_mod,
+            "opalabotcli.litellm_compat": fake_compat_mod,
+            "opalabotcli.config": fake_config_mod,
         }):
             result = asyncio.run(
                 llm_web_search("How does OpalaBot orchestrate agents?", max_results=3, store=store)
@@ -305,22 +305,22 @@ class TestLlmWebSearchEngine(unittest.TestCase):
 
 class TestWebSearchConfigFallbackAndProvider(unittest.TestCase):
     def test_do_search_falls_back_to_llm_rag_when_ddgs_rate_limited(self):
-        from opalabot import web_search_config as wsc
+        from opalabotcli import web_search_config as wsc
 
         with patch.object(wsc, "load_config", return_value={"enabled": True, "provider": "duckduckgo", "mcp_url": ""}), \
              patch.object(wsc, "_ddg_search", return_value="[web_search] Search engines are rate-limiting this machine (429). Wait before searching again."), \
-             patch("opalabot.llm_web_search.llm_web_search", return_value="Web search results for: test\n\n**Fallback**\nhttps://fb.example\nSnippet") as mock_llm:
+             patch("opalabotcli.llm_web_search.llm_web_search", return_value="Web search results for: test\n\n**Fallback**\nhttps://fb.example\nSnippet") as mock_llm:
             result = asyncio.run(wsc.do_search("test", max_results=3))
 
         mock_llm.assert_awaited_once_with("test", 3)
         self.assertIn("https://fb.example", result)
 
     def test_do_search_uses_llm_rag_directly_when_selected_as_provider(self):
-        from opalabot import web_search_config as wsc
+        from opalabotcli import web_search_config as wsc
 
         with patch.object(wsc, "load_config", return_value={"enabled": True, "provider": "llm_rag", "mcp_url": ""}), \
              patch.object(wsc, "_ddg_search") as mock_ddg, \
-             patch("opalabot.llm_web_search.llm_web_search", return_value="Web search results for: direct\n\n**Direct**\nhttps://direct.example\nSnippet") as mock_llm:
+             patch("opalabotcli.llm_web_search.llm_web_search", return_value="Web search results for: direct\n\n**Direct**\nhttps://direct.example\nSnippet") as mock_llm:
             result = asyncio.run(wsc.do_search("direct", max_results=5))
 
         mock_ddg.assert_not_called()
@@ -330,7 +330,7 @@ class TestWebSearchConfigFallbackAndProvider(unittest.TestCase):
 
 class TestCompactSourceReferences(unittest.TestCase):
     def test_llm_search_formats_compact_markdown_source_reference(self):
-        from opalabot.llm_web_search import _format_results
+        from opalabotcli.llm_web_search import _format_results
 
         out = _format_results(
             "latest tech news",
@@ -360,7 +360,7 @@ class TestCompactSourceReferences(unittest.TestCase):
             self.assertFalse(line.strip().startswith("http://") or line.strip().startswith("https://"), f"Bare URL line found: {line}")
 
     def test_ddg_search_formats_compact_markdown_source_reference(self):
-        from opalabot import web_search_config as wsc
+        from opalabotcli import web_search_config as wsc
 
         fake_ddgs = MagicMock()
         fake_ddgs.return_value.text.return_value = [
@@ -380,7 +380,7 @@ class TestCompactSourceReferences(unittest.TestCase):
             self.assertFalse(line.strip().startswith("https://"), f"Bare URL line found: {line}")
 
     def test_web_search_policy_instructs_compact_citations(self):
-        runtime_src = Path(__file__).resolve().parent.parent / "opalabot" / "memgpt_runtime.py"
+        runtime_src = Path(__file__).resolve().parent.parent / "opalabotcli" / "memgpt_runtime.py"
         text = runtime_src.read_text(encoding="utf-8")
         self.assertIn("Citations:", text)
         self.assertIn("source reference", text.lower())
@@ -409,7 +409,7 @@ class TestBundledSeedIndex(unittest.TestCase):
 
     def test_sync_bundled_seeds_ingests_once_and_updates_on_new_version(self):
         import tempfile
-        from opalabot.llm_web_search import WebRagStore
+        from opalabotcli.llm_web_search import WebRagStore
 
         col = _FakeCollection()
         store = WebRagStore(collection=col)
@@ -477,8 +477,8 @@ class TestBundledSeedIndex(unittest.TestCase):
     def test_bundled_seed_artifact_exists_and_is_under_size_limit(self):
         from scripts.build_web_rag_seeds import MAX_SEED_INDEX_BYTES
 
-        artifact = Path(__file__).resolve().parent.parent / "opalabot" / "web_rag_seeds.json"
-        self.assertTrue(artifact.is_file(), "opalabot/web_rag_seeds.json must be generated and bundled")
+        artifact = Path(__file__).resolve().parent.parent / "opalabotcli" / "web_rag_seeds.json"
+        self.assertTrue(artifact.is_file(), "opalabotcli/web_rag_seeds.json must be generated and bundled")
         self.assertLessEqual(artifact.stat().st_size, MAX_SEED_INDEX_BYTES)
         data = json.loads(artifact.read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(data.get("entries", [])), 20)
@@ -489,8 +489,8 @@ class TestWebSearchRunsOnTheChatModel(unittest.TestCase):
 
     def test_uses_the_chat_model_when_the_project_column_is_empty(self):
         # A project whose model is chosen per chat has projects.model == "".
-        import opalabot.tools as tools_mod
-        from opalabot import llm_web_search as mod
+        import opalabotcli.tools as tools_mod
+        from opalabotcli import llm_web_search as mod
 
         session = SimpleNamespace(model="", active_model="openai/glm-5.4")
         seen = {}
@@ -500,30 +500,30 @@ class TestWebSearchRunsOnTheChatModel(unittest.TestCase):
             return {"api_base": "https://example.invalid/v1"}
 
         with patch.object(tools_mod, "_PROJECT_SESSION", session), \
-                patch("opalabot.config.get_agent_llm_kwargs", fake_kwargs), \
-                patch("opalabot.config.configured_file_model", side_effect=AssertionError("a file's model consulted")):
+                patch("opalabotcli.config.get_agent_llm_kwargs", fake_kwargs), \
+                patch("opalabotcli.config.configured_file_model", side_effect=AssertionError("a file's model consulted")):
             model, kwargs = mod._resolve_project_llm()
 
         self.assertEqual(model, "openai/glm-5.4")
         self.assertEqual(seen["override"], "openai/glm-5.4")
 
     def test_refuses_to_run_without_a_chat_model(self):
-        import opalabot.tools as tools_mod
-        from opalabot import llm_web_search as mod
+        import opalabotcli.tools as tools_mod
+        from opalabotcli import llm_web_search as mod
 
         # Nothing chosen anywhere and no agents.yaml: no model is invented.
         for session in (None, SimpleNamespace(model="", active_model="")):
             with self.subTest(session=session), \
                     patch.object(tools_mod, "_PROJECT_SESSION", session), \
-                    patch("opalabot.models_store.get_default_model_id", return_value=""), \
-                    patch("opalabot.config.configured_file_model", return_value=("", "")):
+                    patch("opalabotcli.models_store.get_default_model_id", return_value=""), \
+                    patch("opalabotcli.config.configured_file_model", return_value=("", "")):
                 with self.assertRaises(mod.WebSearchModelUnavailable):
                     mod._resolve_project_llm()
 
     def test_follows_chat_then_project_then_global_default(self):
-        import opalabot.tools as tools_mod
-        from opalabot import llm_web_search as mod
-        from opalabot.project import ProjectData
+        import opalabotcli.tools as tools_mod
+        from opalabotcli import llm_web_search as mod
+        from opalabotcli.project import ProjectData
 
         cases = [
             (dict(chat_model="chat/m", model="project/m"), "global/m", "chat/m"),
@@ -534,16 +534,16 @@ class TestWebSearchRunsOnTheChatModel(unittest.TestCase):
             session = ProjectData(name="p", **fields)
             with self.subTest(fields=fields), \
                     patch.object(tools_mod, "_PROJECT_SESSION", session), \
-                    patch("opalabot.models_store.get_default_model_id", return_value=global_default), \
-                    patch("opalabot.config.get_agent_llm_kwargs", lambda role, model_override=None, **kw: {}), \
-                    patch("opalabot.config.configured_file_model", side_effect=AssertionError("a file's model consulted")):
+                    patch("opalabotcli.models_store.get_default_model_id", return_value=global_default), \
+                    patch("opalabotcli.config.get_agent_llm_kwargs", lambda role, model_override=None, **kw: {}), \
+                    patch("opalabotcli.config.configured_file_model", side_effect=AssertionError("a file's model consulted")):
                 model, _ = mod._resolve_project_llm()
             self.assertEqual(model, expected)
 
         session = ProjectData(name="p", chat_model="", model="")
         with patch.object(tools_mod, "_PROJECT_SESSION", session), \
-                patch("opalabot.models_store.get_default_model_id", return_value=""), \
-                patch("opalabot.config.configured_file_model", return_value=("", "")):
+                patch("opalabotcli.models_store.get_default_model_id", return_value=""), \
+                patch("opalabotcli.config.configured_file_model", return_value=("", "")):
             with self.assertRaises(mod.WebSearchModelUnavailable):
                 mod._resolve_project_llm()
 

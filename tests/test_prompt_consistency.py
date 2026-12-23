@@ -102,8 +102,8 @@ def test_the_idle_alert_still_says_so_when_nothing_ran():
 
 @pytest.mark.parametrize("lang", ["en", "pt"])
 def test_runtime_corrections_are_english_and_claim_nothing(lang):
-    from opalabot.agent_stdin import _empty_response_retry_prompt, _serialized_tool_call_retry_prompt
-    from opalabot.i18n import set_lang
+    from opalabotcli.agent_stdin import _empty_response_retry_prompt, _serialized_tool_call_retry_prompt
+    from opalabotcli.i18n import set_lang
 
     set_lang(lang)
     try:
@@ -167,7 +167,7 @@ def test_achievements_are_never_a_step_of_their_own(variant):
 
 @pytest.mark.parametrize("variant", _VARIANTS)
 def test_the_command_list_matches_the_registry(variant):
-    from opalabot.cli_commands import _registry
+    from opalabotcli.cli_commands import _registry
 
     text = _variant(variant)
     missing = [
@@ -181,8 +181,8 @@ def test_the_command_list_matches_the_registry(variant):
 
 
 def test_the_worker_and_fallback_achievements_policy_is_shared():
-    import opalabot.memgpt_runtime as runtime
-    from opalabot.prompt_profiles import ACHIEVEMENTS_POLICY, get_profile
+    import opalabotcli.memgpt_runtime as runtime
+    from opalabotcli.prompt_profiles import ACHIEVEMENTS_POLICY, get_profile
 
     for profile in ("detailed", "concise"):
         text = get_profile(profile)["achievements_instructions"]()
@@ -196,8 +196,8 @@ def test_the_worker_and_fallback_achievements_policy_is_shared():
 def test_the_achievements_tool_states_the_shared_policy():
     """The tool's own description is read on every request too: it must not
     contradict the prompts by asking for bookkeeping as a step of its own."""
-    from opalabot.prompt_profiles import ACHIEVEMENTS_POLICY
-    from opalabot.tools import update_achievements_memory
+    from opalabotcli.prompt_profiles import ACHIEVEMENTS_POLICY
+    from opalabotcli.tools import update_achievements_memory
 
     description = update_achievements_memory.description
     assert ACHIEVEMENTS_POLICY in description
@@ -207,7 +207,7 @@ def test_the_achievements_tool_states_the_shared_policy():
 # ── Profiles ────────────────────────────────────────────────────────────────
 
 def test_edit_mode_does_not_ask_for_a_permission_the_gate_already_asks():
-    from opalabot.prompt_profiles import get_profile
+    from opalabotcli.prompt_profiles import get_profile
 
     for profile in ("detailed", "concise"):
         text = get_profile(profile)["mode_instructions"]("edit")
@@ -219,7 +219,7 @@ def test_edit_mode_does_not_ask_for_a_permission_the_gate_already_asks():
 @pytest.mark.parametrize("features", [[], ["web"], ["read", "ask"], ["read", "skills", "memory"]])
 @pytest.mark.parametrize("mode", ["plan", "edit", "auto"])
 def test_mode_instructions_name_only_tools_the_agent_holds(profile, features, mode):
-    from opalabot.prompt_profiles import PROMPT_FEATURES, feature_tool_names, get_profile
+    from opalabotcli.prompt_profiles import PROMPT_FEATURES, feature_tool_names, get_profile
 
     text = get_profile(profile)["mode_instructions"](mode, features)
     every_tool = {name for feature in PROMPT_FEATURES for name in feature.tools}
@@ -228,7 +228,7 @@ def test_mode_instructions_name_only_tools_the_agent_holds(profile, features, mo
 
 
 def test_detailed_plan_mode_points_at_the_read_tools_it_holds():
-    from opalabot.prompt_profiles import get_profile
+    from opalabotcli.prompt_profiles import get_profile
 
     tools = ("inspect_git", "inspect_project", "read_document", "search_code", "read_content_pos")
     text = get_profile("detailed")["mode_instructions"]("plan", ["read"])
@@ -237,8 +237,8 @@ def test_detailed_plan_mode_points_at_the_read_tools_it_holds():
 
 @pytest.mark.parametrize("profile", ["detailed", "concise"])
 def test_the_worker_tool_list_is_the_toolset_it_receives(profile):
-    from opalabot.prompt_profiles import get_profile
-    from opalabot.tools import get_helper_tools
+    from opalabotcli.prompt_profiles import get_profile
+    from opalabotcli.tools import get_helper_tools
 
     tools = get_helper_tools(vision=True)
     block = get_profile(profile)["worker_tools_block"](tools)
@@ -253,7 +253,7 @@ def test_the_worker_intro_does_not_name_the_skill_in_either_profile():
     """The shared tail of the worker prompt names the skill once, for both profiles."""
     import inspect
 
-    from opalabot.prompt_profiles import get_profile
+    from opalabotcli.prompt_profiles import get_profile
 
     for profile in ("detailed", "concise"):
         intro = get_profile(profile)["worker_intro"]
@@ -264,7 +264,7 @@ def test_the_worker_intro_does_not_name_the_skill_in_either_profile():
 def test_the_helper_write_rule_names_only_its_scratch_area():
     """A helper writes notes, never project files (PROJECT_DESIGN 2.23), so its
     prompt must not teach it to edit existing project files."""
-    source = open(os.path.join(_REPO_ROOT, "opalabot", "memgpt_runtime.py"), encoding="utf-8").read()
+    source = open(os.path.join(_REPO_ROOT, "opalabotcli", "memgpt_runtime.py"), encoding="utf-8").read()
 
     assert "ALWAYS use the write_file tool" not in source
     assert "Write scratch files (notes, plans, JSON) only through the file tools" in source
@@ -280,6 +280,6 @@ def test_the_helper_write_rule_names_only_its_scratch_area():
     ("````content\nRun the test suite:\n```bash\nnpm test\n```\n````", "Run the test suite:\n```bash\nnpm test\n```"),
 ])
 def test_inline_editor_example_shapes_survive_the_backend(reply, expected):
-    from opalabot.agent_stdin import _normalize_inline_fenced_replacement
+    from opalabotcli.agent_stdin import _normalize_inline_fenced_replacement
 
     assert _normalize_inline_fenced_replacement(reply) == expected

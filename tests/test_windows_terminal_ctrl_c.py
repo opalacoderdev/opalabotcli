@@ -2,7 +2,7 @@
 
 import sys
 
-from opalabot import cli_shell
+from opalabotcli import cli_shell
 
 
 def test_enabling_ctrl_c_clears_the_inherited_ignore_flag(monkeypatch):

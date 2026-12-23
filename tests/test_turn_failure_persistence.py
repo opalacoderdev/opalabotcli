@@ -11,7 +11,7 @@ dropped the partial answer that was on screen.
 
 import pytest
 
-import opalabot.agent_stdin as stdin_mod
+import opalabotcli.agent_stdin as stdin_mod
 
 
 class FakeStore:

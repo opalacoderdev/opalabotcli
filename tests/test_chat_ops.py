@@ -6,7 +6,7 @@ orchestrator still replays its history.
 """
 import pytest
 
-from opalabot import chat_ops, token_usage
+from opalabotcli import chat_ops, token_usage
 
 
 class _FakeStore:

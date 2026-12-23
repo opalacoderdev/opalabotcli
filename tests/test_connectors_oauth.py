@@ -15,8 +15,8 @@ import urllib.request
 
 import pytest
 
-from opalabot.connectors import credentials, oauth, store
-from opalabot.connectors.manager import ConnectorUnavailable, get_manager
+from opalabotcli.connectors import credentials, oauth, store
+from opalabotcli.connectors.manager import ConnectorUnavailable, get_manager
 
 pytestmark = pytest.mark.filterwarnings("ignore::DeprecationWarning")
 
@@ -195,7 +195,7 @@ def x_like_server():
 
 @pytest.fixture(autouse=True)
 def isolated(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     # Test ports, so a OpalaBot running on this machine cannot collide.
     monkeypatch.setattr(oauth, "LOOPBACK_PORTS", (_free_port(), _free_port()))
     # The authorization server of the test does not fetch client metadata documents.

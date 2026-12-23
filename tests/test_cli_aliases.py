@@ -15,15 +15,15 @@ from prompt_toolkit.application import create_app_session
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
-import opalabot.terminal as T
-from opalabot import agent_stdin, cli, cli_commands, cli_input, models_store, quickstart
-from opalabot.cli_commands import CLAUDE_CODE_ALIASES, CommandAlias, REPLState, _registry
-from opalabot.project import ProjectStore
+import opalabotcli.terminal as T
+from opalabotcli import agent_stdin, cli, cli_commands, cli_input, models_store, quickstart
+from opalabotcli.cli_commands import CLAUDE_CODE_ALIASES, CommandAlias, REPLState, _registry
+from opalabotcli.project import ProjectStore
 
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPALABOT_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(cli_commands, "_user_aliases_stamp", None)
     yield tmp_path / "home"
     # Forget the user aliases this test defined.
@@ -370,7 +370,7 @@ def test_format_tokens_is_short():
 
 
 def test_the_status_line_shows_the_chats_spend(state, monkeypatch):
-    from opalabot.cli_render import TerminalEventRenderer
+    from opalabotcli.cli_render import TerminalEventRenderer
 
     state.renderer = TerminalEventRenderer()
     state.store.add_chat_token_spend("p", "c1", "chat_orchestrator", {"prompt_tokens": 12000, "completion_tokens": 345})

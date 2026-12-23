@@ -18,9 +18,9 @@ import tempfile
 import asyncio
 import pytest
 
-from opalabot.project import ProjectStore, ProjectData
-from opalabot.config import get_agent_llm_kwargs, get_project_agent_params
-from opalabot import tools as _tools
+from opalabotcli.project import ProjectStore, ProjectData
+from opalabotcli.config import get_agent_llm_kwargs, get_project_agent_params
+from opalabotcli import tools as _tools
 
 
 # ---------------------------------------------------------------------------
@@ -53,11 +53,11 @@ ALL_PARAMS = {**PROJECT_MODEL_PARAMS, **AGENT_PARAMS}
 def _reset_project_session(monkeypatch):
     """Restore shared runtime state and avoid leaking real UI settings into tests."""
     monkeypatch.setattr(
-        "opalabot.ui_settings.load_ui_settings",
+        "opalabotcli.ui_settings.load_ui_settings",
         lambda: {},
     )
     yield
-    import opalabot.tools as _t
+    import opalabotcli.tools as _t
     _t._PROJECT_SESSION = None
 
 
@@ -233,7 +233,7 @@ class TestUpdateProjectPersistence:
         reloaded = _reload(store, project.name)
         _inject_session(reloaded, store)
 
-        from opalabot.memgpt_runtime import build_chat_orchestrator
+        from opalabotcli.memgpt_runtime import build_chat_orchestrator
         memgpt = build_chat_orchestrator(reloaded, store)
 
         for key, expected in RUNTIME_LITELLM_PARAMS.items():
@@ -245,7 +245,7 @@ class TestUpdateProjectPersistence:
 
     def test_sanitize_and_clamp_model_params(self):
         """Verify that sanitize_model_params correctly handles string numbers with commas, and clamps out of bounds values."""
-        from opalabot.config import sanitize_model_params
+        from opalabotcli.config import sanitize_model_params
         
         raw_params = {
             "max_heartbeats": "25",  # string int

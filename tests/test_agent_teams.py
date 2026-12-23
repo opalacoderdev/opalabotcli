@@ -1,6 +1,6 @@
 """Agent teams (`start_team`) and the live agent panel (PROJECT_DESIGN 2.35).
 
-The team runs end to end through `opalabot.teams.run_team` with real
+The team runs end to end through `opalabotcli.teams.run_team` with real
 `LLMAgentBlock`s whose provider call is scripted per agent, so the team tools,
 the member toolsets, the write confinement, the approval, the events and the
 report the main agent receives are all exercised as a turn would exercise them.
@@ -12,12 +12,12 @@ from types import SimpleNamespace
 
 import pytest
 
-import opalabot.agent_stdin as agent_stdin
-import opalabot.teams as teams
-import opalabot.tools as tools
+import opalabotcli.agent_stdin as agent_stdin
+import opalabotcli.teams as teams
+import opalabotcli.tools as tools
 from agenticblocks.blocks.llm.agent import LLMAgentBlock
-from opalabot import agent_activity
-from opalabot.project import ProjectData, ProjectStore, validated_team_model
+from opalabotcli import agent_activity
+from opalabotcli.project import ProjectData, ProjectStore, validated_team_model
 
 
 def _call(call_id, name, arguments):
@@ -44,9 +44,9 @@ class ScriptedAgent(LLMAgentBlock):
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    from opalabot import models_store
-    import opalabot.litellm_compat as compat
-    import opalabot.token_usage as usage
+    from opalabotcli import models_store
+    import opalabotcli.litellm_compat as compat
+    import opalabotcli.token_usage as usage
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
     events = []
@@ -210,7 +210,7 @@ def test_a_declined_team_does_not_start(env):
     report = asyncio.run(teams.run_team(env.project, **_review_team()))
 
     assert report.startswith("[TEAM DECLINED]")
-    assert not (env.path / ".opalabot" / "teams").exists()
+    assert not (env.path / ".opalabotcli" / "teams").exists()
     assert not any(e == "team_started" for e, _ in env.events)
 
 
@@ -242,7 +242,7 @@ def test_the_team_model_is_the_project_option_else_the_worker_model(env):
 
 
 def test_the_team_model_is_stored_with_the_project_and_validated(tmp_path, monkeypatch):
-    from opalabot import models_store
+    from opalabotcli import models_store
 
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models_store.json")
     monkeypatch.setattr(models_store, "get_model", lambda mid: {"id": mid} if mid == "ollama/known" else None)
@@ -259,7 +259,7 @@ def test_the_team_model_is_stored_with_the_project_and_validated(tmp_path, monke
 
 
 def test_a_team_member_writes_only_in_its_workspace(env, tmp_path):
-    workspace = env.path / ".opalabot" / "teams" / "x" / "work"
+    workspace = env.path / ".opalabotcli" / "teams" / "x" / "work"
     workspace.mkdir(parents=True)
     with tools.team_member_context("m", str(workspace)):
         tools._refuse_helper_project_write(str(workspace / "draft.tex"))

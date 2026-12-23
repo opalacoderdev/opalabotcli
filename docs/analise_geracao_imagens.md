@@ -10,9 +10,9 @@ at a provider.
 ## Architecture in one line
 
 ```
-opalabot/tools.py: generate_image        tool: prompt in, project file out
+opalabotcli/tools.py: generate_image        tool: prompt in, project file out
         ↓
-opalabot/image_gen_config.py             which model, which route, where to save
+opalabotcli/image_gen_config.py             which model, which route, where to save
         ↓
 agenticblocks/blocks/image/              ImageGenerationBlock + adapter registry
         ├─ images_api        → litellm.aimage_generation  (/v1/images/generations)

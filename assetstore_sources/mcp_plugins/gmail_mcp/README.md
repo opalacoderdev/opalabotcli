@@ -23,7 +23,7 @@ Google requires your own OAuth client; OpalaBot ships none.
 2. Save it as `~/.gmail_mcp/credentials.json` (or in the folder named by the
    `GMAIL_MCP_HOME` environment variable).
 3. Run once, with the plugin's Python:
-   `<opalabot home>/mcp_plugins/gmail_mcp/.venv/Scripts/python server.py --auth`
+   `<opalabotcli home>/mcp_plugins/gmail_mcp/.venv/Scripts/python server.py --auth`
    A browser opens to authorize your account. The token is saved next to
    `credentials.json`.
 

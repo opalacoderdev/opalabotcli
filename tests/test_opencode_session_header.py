@@ -18,7 +18,7 @@ from unittest.mock import patch
 
 import pytest
 
-from opalabot.config import (
+from opalabotcli.config import (
     OPENCODE_SESSION_HEADER,
     get_agent_llm_kwargs,
     is_opencode_endpoint,
@@ -125,13 +125,13 @@ def test_get_agent_llm_kwargs_injects_stable_opencode_headers():
     )
     session_chat2 = SimpleNamespace(**{**session_chat1.__dict__, "current_chat_id": "chat-beta"})
 
-    with patch("opalabot.models_store.get_model", return_value=catalog_model), patch(
-        "opalabot.models_store.get_model_by_runtime_id", return_value=catalog_model
+    with patch("opalabotcli.models_store.get_model", return_value=catalog_model), patch(
+        "opalabotcli.models_store.get_model_by_runtime_id", return_value=catalog_model
     ), patch("litellm.get_supported_openai_params", return_value=["temperature"]):
-        with patch("opalabot.tools._PROJECT_SESSION", session_chat1):
+        with patch("opalabotcli.tools._PROJECT_SESSION", session_chat1):
             memgpt_kwargs = get_agent_llm_kwargs("memgpt")
             worker_kwargs = get_agent_llm_kwargs("worker")
-        with patch("opalabot.tools._PROJECT_SESSION", session_chat2):
+        with patch("opalabotcli.tools._PROJECT_SESSION", session_chat2):
             other_chat_kwargs = get_agent_llm_kwargs("memgpt")
 
     expected_ua = opalabot_user_agent()
@@ -172,10 +172,10 @@ def test_get_agent_llm_kwargs_does_not_inject_opencode_headers_for_other_provide
         worker_api_base="",
         worker_api_key="",
     )
-    with patch("opalabot.tools._PROJECT_SESSION", session), patch(
-        "opalabot.models_store.get_model", return_value=catalog_model
+    with patch("opalabotcli.tools._PROJECT_SESSION", session), patch(
+        "opalabotcli.models_store.get_model", return_value=catalog_model
     ), patch(
-        "opalabot.models_store.get_model_by_runtime_id", return_value=catalog_model
+        "opalabotcli.models_store.get_model_by_runtime_id", return_value=catalog_model
     ), patch("litellm.get_supported_openai_params", return_value=["temperature"]):
         kwargs = get_agent_llm_kwargs("memgpt")
 
@@ -191,12 +191,12 @@ def test_get_agent_llm_kwargs_preserves_existing_opencode_headers():
         "api_key": "oc-test-key",
         "supports_thinking": False,
     }
-    with patch("opalabot.tools._PROJECT_SESSION", None), patch(
-        "opalabot.models_store.get_model", return_value=catalog_model
+    with patch("opalabotcli.tools._PROJECT_SESSION", None), patch(
+        "opalabotcli.models_store.get_model", return_value=catalog_model
     ), patch(
-        "opalabot.models_store.get_model_by_runtime_id", return_value=catalog_model
+        "opalabotcli.models_store.get_model_by_runtime_id", return_value=catalog_model
     ), patch(
-        "opalabot.config._get_agent_overrides",
+        "opalabotcli.config._get_agent_overrides",
         return_value={
             "memgpt": {
                 "extra_headers": {
@@ -218,7 +218,7 @@ def test_get_agent_llm_kwargs_preserves_existing_opencode_headers():
 
 def test_context_discovery_request_sends_opalabot_user_agent():
     """Auxiliary model-catalog probes must identify OpalaBot instead of Python-urllib."""
-    from opalabot.context_discovery import _build_json_request
+    from opalabotcli.context_discovery import _build_json_request
 
     req = _build_json_request("https://opencode.ai/inference/go/v1/models")
     assert req.get_header("User-agent") == opalabot_user_agent()
@@ -237,7 +237,7 @@ def test_wire_delivery_through_memgpt_shared_router_and_llm_agent():
     routes, and switch cleanly per chat on the shared Router."""
     from agenticblocks.blocks.llm.agent import AgentInput, LLMAgentBlock
     from agenticblocks.blocks.llm.memgpt_agent import MemGPTAgentBlock
-    from opalabot.litellm_compat import wrap_agent_litellm_compat
+    from opalabotcli.litellm_compat import wrap_agent_litellm_compat
 
     received: list[tuple[str | None, str | None]] = []
 

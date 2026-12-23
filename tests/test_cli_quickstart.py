@@ -161,6 +161,8 @@ def test_a_failed_pull_registers_nothing_and_returns_to_the_menu(catalog, menu, 
 
 
 def test_installing_ollama_asks_first_and_runs_the_official_installer(catalog, menu, monkeypatch):
+    """Windows and macOS: Ollama's own installer."""
+    monkeypatch.setattr(ollama_manager, "installs_ollama_itself", lambda: False)
     answers, _shown = menu
     answers.extend([LOCAL, SKIP])
     ollama_ready(monkeypatch, installed=False)
@@ -187,6 +189,7 @@ def test_installing_ollama_asks_first_and_runs_the_official_installer(catalog, m
 
 
 def test_a_failed_installer_registers_nothing(catalog, menu, monkeypatch):
+    monkeypatch.setattr(ollama_manager, "installs_ollama_itself", lambda: False)
     answers, _shown = menu
     answers.extend([LOCAL, SKIP])
     ollama_ready(monkeypatch, installed=False)

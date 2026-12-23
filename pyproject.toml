@@ -29,6 +29,9 @@ dependencies = [
     "mcp>=2.3.0",
     # `opalabotcli acp` (opalabotcli/acp_agent.py), ACP v1; verified against 1.1.0.
     "agent-client-protocol>=1.1.0",
+    # The Linux quick start unpacks Ollama's .tar.zst (ollama_manager.install_ollama_for_user);
+    # zstd is in the standard library from Python 3.14.
+    "backports.zstd>=1.0; python_version < '3.14'",
     "python-dotenv>=1.0.0",
     "rich>=13.0.0",
     # The REPL's input line (opalabotcli/cli_input.py): history, completion and a

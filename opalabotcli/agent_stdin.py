@@ -2580,6 +2580,31 @@ def _release_turn_lease(lease) -> None:
         pass
 
 
+async def _start_local_ollama_for(agent) -> None:
+    """Start the local Ollama server when the turn's model runs on it and it is down.
+
+    An Ollama installed by the quick start on Linux (`ollama_manager.install_ollama_for_user`)
+    has no system service, so after a restart nothing else starts it. Only the
+    default local server (127.0.0.1:11434) is started; when it cannot be, the
+    turn is told why before the model call fails.
+    """
+    from opalabotcli.config import is_local_model
+    from opalabotcli.i18n import _ as _translate
+
+    model = str(getattr(agent, "model", "") or "")
+    api_base = str((getattr(agent, "model_kargs", None) or {}).get("api_base") or "")
+    if not is_local_model(model, api_base):
+        return
+    if api_base and not re.search(r"(localhost|127\.0\.0\.1)(:11434)?(/|$)", api_base):
+        return
+    from opalabotcli.ollama_manager import ensure_ollama_running, ollama_server_version
+
+    if await asyncio.to_thread(ollama_server_version) is not None:
+        return
+    if not await asyncio.to_thread(ensure_ollama_running):
+        print_event("warning", {"message": _translate("ollama_server_not_started", model=model)})
+
+
 async def handle_run(data: dict):
     """Run one agent turn, holding the chat's cross-process lease while it runs.
 
@@ -2999,6 +3024,7 @@ async def _handle_run(data: dict):
 
             attach_compaction_extensions(agent, current_project)
 
+    await _start_local_ollama_for(agent)
     print_event("agent_started", {"agent": agent_type, "model": agent.model})
 
     if agent_type == "chat_orchestrator":

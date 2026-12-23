@@ -975,12 +975,26 @@ the menu. `opalabot -p` never opens it (a script has nobody to answer); its
 
 - **Local Ollama — `lfm2.5-thinking:latest`.** A 1.2B reasoning model with native tool
   calling (`/api/show` reports `completion, tools, thinking`), ~730 MB. When Ollama is
-  missing the menu shows the official installer command (`irm https://ollama.com/install.ps1
-  | iex` on Windows, `curl -fsSL https://ollama.com/install.sh | sh` elsewhere —
+  missing, on Windows and macOS the menu shows the official installer command (`irm
+  https://ollama.com/install.ps1 | iex`, `curl -fsSL https://ollama.com/install.sh | sh` —
   `ollama_manager.ollama_install_command`), asks, and runs it **in this terminal** so its
-  prompts (sudo) reach the user. A fresh install is not on the `PATH` this process
-  inherited, so `find_ollama_executable` also checks the installers' fixed locations
-  (`%LOCALAPPDATA%\Programs\Ollama\ollama.exe`, the macOS app bundle, `/usr/local/bin`);
+  prompts reach the user. **On Linux opalabotcli installs Ollama itself**
+  (`ollama_manager.install_ollama_for_user`): since v0.14.0 (2026-01-10) Ollama publishes
+  only a `.tar.zst` for Linux, and its `install.sh` unpacks it with the `zstd` program,
+  which Ubuntu does not install by default (priority optional; absent on Ubuntu 26.04
+  under WSL), so the script failed there; it also needs sudo. The quick start reads the
+  latest release from GitHub (asset, size, and the SHA-256 GitHub records for the asset,
+  else the release's `sha256sum.txt`; no checksum, no install), checks free disk space,
+  streams the archive through Python's zstd (standard library from 3.14,
+  `backports.zstd` before) into `tarfile` with the `data` filter, into a staging folder
+  next to `<data folder>/ollama`, and moves it into place only once the checksum matches.
+  No administrator rights and no program besides Python; measured on v0.40.25 amd64:
+  1.76 GB downloaded, 2.6 GB unpacked, the server starts from it. There is no system
+  service, so a turn whose model runs on the default local server starts it when it does
+  not answer (`agent_stdin._start_local_ollama_for`) and warns when it cannot. A fresh
+  install is not on the `PATH` this process inherited, so `find_ollama_executable` also
+  checks the installers' fixed locations (`%LOCALAPPDATA%\Programs\Ollama\ollama.exe`,
+  the macOS app bundle, `/usr/local/bin`, `/usr/bin`, then `<data folder>/ollama/bin`);
   `check_ollama_status` and the background pull use it too. `ensure_ollama_running`
   starts a detached `ollama serve` only when the server does not answer. The model is
   pulled through the server's streaming `/api/pull` (`ollama_manager.pull_model`) with a

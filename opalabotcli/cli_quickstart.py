@@ -8,7 +8,9 @@ message runs. `/quickstart` opens the same menu at any time.
 
 The catalog work is ``opalabotcli/quickstart.py``; this module only asks and
 reports. Nothing is installed, downloaded or stored before the user picks the
-option that does it, and installing Ollama asks once more, naming the command.
+option that does it, and installing Ollama asks once more, naming what it
+installs and where (on Linux, Ollama's archive unpacked into the data folder;
+elsewhere, Ollama's own installer).
 """
 
 from __future__ import annotations
@@ -51,10 +53,53 @@ def _pull_with_progress(model_name: str) -> None:
         pull_model(model_name, on_progress)
 
 
-def _install_ollama() -> bool:
-    """Run Ollama's official installer in this terminal, after asking. True when installed."""
-    from .ollama_manager import check_ollama_status, ollama_install_command
+def _install_ollama_for_user() -> bool:
+    """Linux: unpack Ollama's official archive into the data folder, after asking."""
+    from rich.progress import BarColumn, DownloadColumn, Progress, TextColumn, TransferSpeedColumn
 
+    from .ollama_manager import (
+        OllamaInstallError, check_ollama_status, install_ollama_for_user, latest_linux_release, user_ollama_dir,
+    )
+
+    try:
+        release = latest_linux_release()
+    except OllamaInstallError as exc:
+        T.error(_("cli_quickstart_ollama_install_failed", reason=str(exc)))
+        return False
+    T.warning(_(
+        "cli_quickstart_ollama_missing_user",
+        version=release["version"], size=f"{release['size'] / 1e9:.1f} GB", path=user_ollama_dir(),
+    ))
+    if not T.confirm(_("cli_quickstart_ollama_user_install_confirm"), default=True):
+        return False
+    try:
+        with Progress(
+            TextColumn("  {task.description}"), BarColumn(), DownloadColumn(), TransferSpeedColumn(),
+            console=T.console, transient=True,
+        ) as progress:
+            task = progress.add_task(release["name"], total=release["size"] or None)
+            install_ollama_for_user(
+                release, on_progress=lambda done, _total: progress.update(task, completed=done),
+            )
+    except OllamaInstallError as exc:
+        T.error(_("cli_quickstart_ollama_install_failed", reason=str(exc)))
+        return False
+    if not check_ollama_status().get("installed"):
+        T.error(_("cli_quickstart_ollama_not_found_after_install"))
+        return False
+    return True
+
+
+def _install_ollama() -> bool:
+    """Install Ollama, after asking. True when installed.
+
+    Linux unpacks Ollama's archive for this user (`ollama_manager.installs_ollama_itself`);
+    Windows and macOS run Ollama's official installer in this terminal.
+    """
+    from .ollama_manager import check_ollama_status, installs_ollama_itself, ollama_install_command
+
+    if installs_ollama_itself():
+        return _install_ollama_for_user()
     command = ollama_install_command()
     T.warning(_("cli_quickstart_ollama_missing"))
     T.console.print(f"  [bold]{_escape(command[-1])}[/bold]")

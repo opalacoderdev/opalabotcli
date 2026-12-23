@@ -8,6 +8,8 @@ tenacity>=8.0
 mcp>=2.3.0
 # `opalabotcli acp`, ACP v1; verified against 1.1.0.
 agent-client-protocol>=1.1.0
+# Unpacking Ollama's .tar.zst on Linux; zstd is in the standard library from 3.14.
+backports.zstd>=1.0; python_version < '3.14'
 python-dotenv>=1.0.0
 rich>=13.0.0
 prompt_toolkit>=3.0.43

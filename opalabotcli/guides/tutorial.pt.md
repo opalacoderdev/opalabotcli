@@ -1585,7 +1585,7 @@ com o mesmo id edita aquela conexão, e omitir `api_key` preserva a chave guarda
 /models add name=gpt-4o-mini connection=openai temperature=0.3
 /models list
 /models show ollama/gemma4:26b
-/models set ollama/gemma4:26b profile=concise features=web,read,write,commands,latex
+/models set ollama/gemma4:26b profile=concise features=web,read,write,commands
 /models remove ollama/gemma4:26b
 ```
 
@@ -1596,6 +1596,26 @@ com o mesmo id edita aquela conexão, e omitir `api_key` preserva a chave guarda
 /set-worker-model ollama/gemma4:26b
 ```
 
+**4. Ajuste o modelo deste chat** — as configurações mais mudadas têm um comando cada,
+como `/model` e `/effort`. Sem argumento abre um menu com o valor atual marcado; com
+argumento, aplica na hora. Elas mudam a entrada do modelo no catálogo, então todo chat
+que usa o modelo passa a usar a mudança a partir da próxima mensagem:
+
+```
+/profile concise            # uma linha de orientação por grupo de ferramentas: prompt menor
+/profile detailed           # a orientação completa: prompt maior, para modelos capazes
+/num-ctx 32768              # a janela de contexto (também /num-ctx 32k, ou auto)
+/thinking off               # responder sem raciocinar antes
+/features                   # cada grupo de ferramentas, ligado ou desligado
+/features +read +write      # adiciona grupos (-web tira um; none: chat sem ferramentas)
+/temperature 0.2            # ou default
+```
+
+Uma janela pequena demais para o perfil e os grupos de ferramentas é guardada, com um
+aviso dizendo o que mudar. O custo de cada perfil está em *O que são os perfis de prompt
+e qual devo usar?*; para o `lfm2.5-thinking` com os grupos de ferramentas do quickstart,
+a requisição fixa mediu cerca de 4.400 tokens no `concise` e 7.400 no `detailed`.
+
 **Por que os dois passos importam** — `/set-main-model` só guarda um id. Sem uma entrada
 de catálogo por trás dele não há API base, nem chave, nem capacidades: a execução chega
 ao provedor sem autenticação e toda configuração por modelo fica como não definida.
@@ -1604,8 +1624,8 @@ ao provedor sem autenticação e toda configuração por modelo fica como não d
 `context`), `supports_thinking` (apelido `thinking`), `requires_single_system_message`,
 `prompt_profile` (apelido `profile`: `detailed` ou `concise`), `prompt_features`
 (apelido `features`: as funcionalidades separadas por vírgula — `web`, `memory`, `read`,
-`write`, `commands`, `latex`, `documents`, `images`, `skills`, `agents`, `ide`, `monitors`,
-`connectors`, `catalog`, `ask` — ou `none`), `orchestrator_policy` (apelido
+`write`, `commands`, `documents`, `images`, `skills`, `agents`, `monitors`, `connectors`,
+`connector_setup`, `catalog`, `ask` — ou `none`), `orchestrator_policy` (apelido
 `policy`: `direct` ou `delegate`), `temperature`, `max_tokens`, `seed`, `top_p`, `top_k`,
 `min_p`, `frequency_penalty`, `presence_penalty`, `repetition_penalty`,
 `reasoning_effort`, `supports_image_generation`, `image_route`,

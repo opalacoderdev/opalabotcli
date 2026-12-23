@@ -1527,7 +1527,7 @@ keeps the stored one — only `api_key=` (empty) clears it.
 /models add name=gpt-4o-mini connection=openai temperature=0.3
 /models list
 /models show ollama/gemma4:26b
-/models set ollama/gemma4:26b profile=concise features=web,read,write,commands,latex
+/models set ollama/gemma4:26b profile=concise features=web,read,write,commands
 /models remove ollama/gemma4:26b
 ```
 
@@ -1538,6 +1538,27 @@ keeps the stored one — only `api_key=` (empty) clears it.
 /set-worker-model ollama/gemma4:26b
 ```
 
+**4. Tune the model this chat runs on** — the settings changed most often have a
+command each, as `/model` and `/effort` do. With no argument a menu opens with the
+current value marked; with one, it applies at once. They change the model's catalog
+entry, so every chat that uses the model gets the change from the next message:
+
+```
+/profile concise            # one line of guidance per tool group: a smaller prompt
+/profile detailed           # the full guidance: a larger prompt, for capable models
+/num-ctx 32768              # the context window (also /num-ctx 32k, or auto)
+/thinking off               # answer without reasoning first
+/features                   # each tool group, on or off
+/features +read +write      # add groups (-web removes one; none: a plain chat)
+/temperature 0.2            # or default
+```
+
+A window too small for the profile and the tool groups is kept, with a warning that
+says what to change. What the two profiles cost is in *What are the prompt profiles,
+and which one should I use?*; for `lfm2.5-thinking` with the quick start's tool groups,
+the fixed request measured about 4,400 tokens under `concise` and 7,400 under
+`detailed`.
+
 **Why both steps matter** — `/set-main-model` only stores an id. Without a catalog
 entry behind it there is no API base, no key and no capabilities, so the run reaches the
 provider unauthenticated and every per-model setting reads as unset.
@@ -1546,8 +1567,8 @@ provider unauthenticated and every per-model setting reads as unset.
 `context`), `supports_thinking` (alias `thinking`), `requires_single_system_message`,
 `prompt_profile` (alias `profile`: `detailed` or `concise`), `prompt_features`
 (alias `features`: the features, comma-separated — `web`, `memory`, `read`, `write`,
-`commands`, `latex`, `documents`, `images`, `skills`, `agents`, `ide`, `monitors`,
-`connectors`, `catalog`, `ask` — or `none`), `orchestrator_policy` (alias
+`commands`, `documents`, `images`, `skills`, `agents`, `monitors`, `connectors`,
+`connector_setup`, `catalog`, `ask` — or `none`), `orchestrator_policy` (alias
 `policy`: `direct` or `delegate`), `temperature`, `max_tokens`, `seed`, `top_p`, `top_k`,
 `min_p`, `frequency_penalty`, `presence_penalty`, `repetition_penalty`,
 `reasoning_effort`, `supports_image_generation`, `image_route`,

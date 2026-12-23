@@ -513,6 +513,36 @@ def test_a_servers_instructions_are_quoted_bounded_and_dropped_with_its_endpoint
     assert changed and updated.instructions == ""
 
 
+@pytest.mark.parametrize("features, holds_registered", [([], False), (["ask"], False), (["connectors"], True)])
+def test_the_sessions_servers_reach_a_model_without_the_connectors_feature(
+    tmp_path, monkeypatch, features, holds_registered,
+):
+    import opalabotcli.config as config
+    from opalabotcli.memgpt_runtime import build_chat_orchestrator
+    from opalabotcli.project import ProjectData
+
+    monkeypatch.setattr(config, "model_prompt_features", lambda _model: list(features))
+    _catalog_connector()
+    window = store.Connector(
+        id="s-window", name="Window", transport="stdio", command=sys.executable, approval="mode",
+        tools=[{"name": "open_file", "description": "Open"}], instructions="Open files with open_file.")
+
+    def build():
+        agent = build_chat_orchestrator(
+            ProjectData(name="p", project_path=str(tmp_path), model="ollama/x", mode="auto"), None)
+        names = {tool.name for tool in agent.tools if tool.name.startswith("mcp__")}
+        return names, agent.system_prompt
+
+    with store.use_session_connectors([window]):
+        names, prompt = build()
+    assert "mcp__s-window__open_file" in names
+    assert ("mcp__svc__read" in names) is holds_registered
+    assert "> Open files with open_file." in prompt
+    assert ("mcp__svc__" in prompt) is holds_registered
+    names, prompt = build()  # outside the session
+    assert "mcp__s-window__open_file" not in names and "Window" not in prompt
+
+
 def test_connect_timeout_is_bounded():
     with pytest.raises(store.ConnectorError):
         store.create_connector({"id": "a", "name": "A", "url": "https://a.example/mcp", "connect_timeout": 1})

@@ -245,8 +245,9 @@ Consequences for `opalabotcli`:
 - MCP server `instructions` are read from the `initialize` result and placed in
   the prompt, as Claude Code does. Done: they are quoted in the connectors
   section, at most 2,000 characters per server (a cut is marked), as guidance
-  for that server's own tools only. The model needs the `connectors` feature,
-  as for the tools themselves.
+  for that server's own tools only. The servers of an ACP session, tools and
+  instructions, reach every model; the user's registered connectors reach only
+  a model with the `connectors` feature.
 - Tools of MCP servers count as dynamic features (`feature_tool_names(...,
   dynamic_tool_names)`), so the `concise` profile stays cheap: the long
   guidance lives in the skill, not in the prompt.

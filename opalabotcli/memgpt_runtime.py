@@ -1657,20 +1657,16 @@ def _holds_tools(features, mode: str) -> bool:
     """Whether the main agent holds any tool in *mode* with *features* selected.
 
     Plan mode always holds `create_plan`. A connectors-only selection holds
-    tools only while some connector is enabled.
+    tools only while some connector is enabled; the session's own MCP servers
+    count whatever is selected.
     """
     if str(mode).strip().lower() == "plan":
         return True
     from .prompt_profiles import get_feature
-    for fid in features:
-        feature = get_feature(fid)
-        if feature.tools:
-            return True
-        if fid == "connectors":
-            from .connectors.agent_tools import connectors_prompt_block
-            if connectors_prompt_block():
-                return True
-    return False
+    if any(get_feature(fid).tools for fid in features):
+        return True
+    from .connectors.agent_tools import connectors_prompt_block
+    return bool(connectors_prompt_block(session_only="connectors" not in features))
 
 
 def chat_orchestrator_system_prompt(project, store=None) -> str:
@@ -1822,9 +1818,9 @@ def chat_orchestrator_system_prompt(project, store=None) -> str:
     if "monitors" in selected:
         from .monitors.agent_tools import MONITORS_PROMPT_BLOCK
         parts.append(MONITORS_PROMPT_BLOCK)
-    if "connectors" in selected:
-        from .connectors.agent_tools import connectors_prompt_block
-        parts.append(connectors_prompt_block())
+    # The servers the front-end handed to this session need no feature.
+    from .connectors.agent_tools import connectors_prompt_block
+    parts.append(connectors_prompt_block(session_only="connectors" not in selected))
     parts.append(native_tool_block)
     parts.append(tutorial_block)
 
@@ -2011,7 +2007,9 @@ def build_chat_orchestrator(project, store=None) -> MemGPTAgentBlock:
     # catalogs: building the agent opens no connection. Not in the planning list,
     # where the permission gate would block every call anyway.
     from .connectors.agent_tools import build_connector_tools
-    connector_tools = [wrap_tool(tool) for tool in build_connector_tools()]
+    connector_tools = [
+        wrap_tool(tool) for tool in build_connector_tools(session_only="connectors" not in features)
+    ]
     orchestrator_tools.extend(connector_tools)
     catalog_change_tools = [wrap_tool(tool) for tool in catalog_change_tools]
     orchestrator_tools.extend(catalog_change_tools)
@@ -2172,10 +2170,9 @@ def build_chat_orchestrator(project, store=None) -> MemGPTAgentBlock:
         *team_tools,
     ]
     from .prompt_profiles import feature_tool_names
-    granted = feature_tool_names(
-        features,
-        {"connectors": {str(getattr(tool, "name", "")) for tool in connector_tools}},
-    )
+    # `connector_tools` already holds only what this model may use: every enabled
+    # connector with the feature on, the session's own servers without it.
+    granted = feature_tool_names(features) | {str(getattr(tool, "name", "")) for tool in connector_tools}
     # Selected by membership, not looked up name by name: a granted tool may
     # legitimately be absent from a list (write tools while planning, the
     # window tools in the terminal, achievements when disabled).

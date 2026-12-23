@@ -80,19 +80,25 @@ class GatedConnectorCaller:
         return result
 
 
-def _enabled_connectors() -> list[store.Connector]:
+def _enabled_connectors(session_only: bool = False) -> list[store.Connector]:
     try:
-        return [c for c in store.list_connectors() if c.enabled and store.active_tool_specs(c)]
+        return [c for c in store.list_connectors() if c.enabled and store.active_tool_specs(c)
+                and (not session_only or store.is_session_connector(c.id))]
     except store.ConnectorStoreError as exc:
         # The Connectors panel shows this error; the chat keeps working without them.
         log.warning("%s", exc)
         return []
 
 
-def build_connector_tools() -> list[Any]:
-    """The tools of every enabled connector, as agent Blocks."""
+def build_connector_tools(*, session_only: bool = False) -> list[Any]:
+    """The tools of every enabled connector, as agent Blocks.
+
+    With *session_only*, those of the servers the front-end handed to this
+    session: what a model without the ``connectors`` feature holds, since the
+    front-end asked for them explicitly.
+    """
     tools: list[Any] = []
-    for connector in _enabled_connectors():
+    for connector in _enabled_connectors(session_only):
         specs = []
         for raw in store.active_tool_specs(connector):
             try:
@@ -155,13 +161,18 @@ def _server_instructions(connectors) -> str:
     )
 
 
-def connectors_prompt_block() -> str:
-    """The system-prompt section describing the connected services ('' when none)."""
-    connectors = _enabled_connectors()
+def connectors_prompt_block(*, session_only: bool = False) -> str:
+    """The system-prompt section describing the connected services ('' when none).
+
+    *session_only* as in `build_connector_tools`.
+    """
+    connectors = _enabled_connectors(session_only)
     if not connectors:
         return ""
     lines = "\n".join(
-        f"- **{c.name}**: tools named `{tool_prefix(c.id)}<tool>`" for c in connectors
+        f"- **{c.name}**: tools named `{tool_prefix(c.id)}<tool>`"
+        + (" (provided by the program this chat is open in)" if store.is_session_connector(c.id) else "")
+        for c in connectors
     )
     return (
         "\n## Connectors (external MCP services)\n"

@@ -69,7 +69,7 @@ def _fetch_page_tool():
 
 def parse_answer(raw: str) -> dict:
     """The model's JSON verdict. Raises CheckError quoting what it wrote."""
-    from opalabot.translation import strip_model_reasoning
+    from opalabot.plain_text import strip_model_reasoning
 
     text = strip_model_reasoning(str(raw or "")).strip()
     fenced = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", text, re.DOTALL)

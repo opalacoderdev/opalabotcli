@@ -12,7 +12,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.ide_server import AsyncHTTPServer
 
 from opalabot.assetstore import (
     VALID_TYPES,
@@ -148,12 +147,6 @@ def test_entry_escaping_the_project_is_rejected(tmp_path, monkeypatch, template)
     assert not (project.parent / "escaped.tex").exists()
 
 
-def test_bundled_example_template_is_visible_in_the_repo_store():
-    """The repo's `templates/` directory is the shipped catalog, so it must load."""
-    ids = {a["id"] for a in list_assets("template")}
-    assert "template-sibgrapi-2024" in ids
-
-
 def test_package_store_templates_are_discovered_when_repo_root_absent(tmp_path, monkeypatch):
     """When running from a package where repo root templates/ is missing, templates under _STORE_ROOT/templates load."""
     import opalabot.assetstore as store
@@ -172,43 +165,9 @@ def test_package_store_templates_are_discovered_when_repo_root_absent(tmp_path, 
     assert any(a["id"] == "packaged-template" for a in assets)
 
 
-def test_pyproject_force_includes_templates():
-    """pyproject.toml must force-include the templates directory into the wheel."""
-    try:
-        import tomllib
-    except ImportError:
-        import tomli as tomllib  # type: ignore
-
-    pyproject_path = Path(__file__).resolve().parent.parent / "pyproject.toml"
-    with open(pyproject_path, "rb") as f:
-        data = tomllib.load(f)
-    force_include = (
-        data.get("tool", {})
-        .get("hatch", {})
-        .get("build", {})
-        .get("targets", {})
-        .get("wheel", {})
-        .get("force-include", {})
-    )
-    assert "templates" in force_include
-    assert force_include["templates"] == "opalabot/assetstore/templates"
-
-
 # ---------------------------------------------------------------------------
 # Asset Store endpoints
 # ---------------------------------------------------------------------------
-
-
-def _api_harness():
-    """A server whose responses are collected instead of written to a socket."""
-    server = AsyncHTTPServer()
-    responses = []
-
-    def mock_send_response(_writer, status_code, body, content_type="text/plain"):
-        responses.append((status_code, json.loads(body.decode("utf-8"))))
-
-    server.send_response = mock_send_response
-    return server, responses
 
 
 async def _get(server, path, query):
@@ -221,72 +180,3 @@ async def _post(server, path, payload):
     )
 
 
-@pytest.mark.asyncio
-async def test_assets_endpoint_reports_template_install_state(tmp_path, template):
-    server, responses = _api_harness()
-    project = Path(_project(tmp_path))
-
-    await _get(server, "/api/assets", {"type": ["template"], "projectPath": [str(project)]})
-    status, payload = responses[-1]
-    assert status == 200
-    entry = next(a for a in payload["assets"] if a["id"] == "demo-template")
-    assert entry["version"] == "2.1.0"
-    assert entry["installed"] is False
-    assert entry["conflicts"] == []
-
-    await _post(server, "/api/assets/install",
-                {"id": "demo-template", "type": "template", "projectPath": str(project)})
-    assert responses[-1][0] == 200
-
-    await _get(server, "/api/assets", {"type": ["template"], "projectPath": [str(project)]})
-    entry = next(a for a in responses[-1][1]["assets"] if a["id"] == "demo-template")
-    assert entry["installed"] is True
-    assert entry["conflicts"] == ["demo-template/figs/plot.png", "demo-template/main.tex"]
-
-
-@pytest.mark.asyncio
-async def test_install_endpoint_reports_what_it_wrote(tmp_path, template):
-    """The UI turns this into the install confirmation, so it must name the
-    template and count only the files that really landed in the project."""
-    server, responses = _api_harness()
-    project = Path(_project(tmp_path))
-
-    await _post(server, "/api/assets/install",
-                {"id": "demo-template", "type": "template", "projectPath": str(project)})
-
-    status, payload = responses[-1]
-    assert status == 200
-    assert payload["success"] is True
-    assert "Demo Template" in payload["message"]
-    # main.tex and figs/plot.png — the archive junk in the zip is not counted.
-    assert payload["files"] == 2
-
-
-@pytest.mark.asyncio
-async def test_install_endpoint_asks_before_replacing_project_files(tmp_path, template):
-    server, responses = _api_harness()
-    project = Path(_project(tmp_path))
-    (project / "demo-template").mkdir()
-    (project / "demo-template" / "main.tex").write_text("my own work\n", encoding="utf-8")
-
-    await _post(server, "/api/assets/install",
-                {"id": "demo-template", "type": "template", "projectPath": str(project)})
-    status, payload = responses[-1]
-    assert status == 409
-    assert payload["conflicts"] == ["demo-template/main.tex"]
-    assert (project / "demo-template" / "main.tex").read_text(encoding="utf-8") == "my own work\n"
-
-    await _post(server, "/api/assets/install",
-                {"id": "demo-template", "type": "template", "projectPath": str(project),
-                 "overwrite": True})
-    assert responses[-1][0] == 200
-    assert (project / "demo-template" / "main.tex").read_text(encoding="utf-8").startswith("\\documentclass")
-
-
-@pytest.mark.asyncio
-async def test_install_endpoint_rejects_an_unknown_asset(tmp_path, template):
-    server, responses = _api_harness()
-
-    await _post(server, "/api/assets/install",
-                {"id": "nope", "type": "template", "projectPath": _project(tmp_path)})
-    assert responses[-1][0] == 404

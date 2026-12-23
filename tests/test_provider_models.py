@@ -5,7 +5,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 from opalabot import models_store
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.provider_models import ProviderModelsError, list_provider_models
 
 
@@ -116,49 +115,6 @@ async def _get(server, query):
     return responses
 
 
-@pytest.mark.asyncio
-async def test_endpoint_lists_the_models_of_a_saved_connection(monkeypatch):
-    connection = {"id": "ds", "provider": "deepseek", "api_key": "k", "api_base": ""}
-    monkeypatch.setattr("opalabot.models_store.get_connection", lambda cid: connection if cid == "ds" else None)
-    seen = []
-    monkeypatch.setattr(
-        "opalabot.provider_models.list_provider_models",
-        lambda conn: seen.append(conn) or ["deepseek-chat", "deepseek-reasoner"],
-    )
-    responses = await _get(AsyncHTTPServer(), {"connection_id": ["ds"]})
-    assert responses == [(200, {"models": ["deepseek-chat", "deepseek-reasoner"]})]
-    assert seen == [connection]
-
-
-@pytest.mark.asyncio
-async def test_endpoint_reports_a_missing_connection_and_a_provider_failure(monkeypatch):
-    monkeypatch.setattr("opalabot.models_store.get_connection", lambda cid: {"id": cid, "provider": "x"} if cid == "x" else None)
-
-    def fail(_conn):
-        raise ProviderModelsError("The provider answered HTTP 401.")
-
-    monkeypatch.setattr("opalabot.provider_models.list_provider_models", fail)
-    server = AsyncHTTPServer()
-    assert (await _get(server, {}))[0][0] == 400
-    assert (await _get(server, {"connection_id": ["nope"]}))[0][0] == 404
-    assert await _get(server, {"connection_id": ["x"]}) == [(502, {"error": "The provider answered HTTP 401."})]
-
-
-@pytest.mark.asyncio
-async def test_endpoint_lists_the_local_ollama_server_before_it_is_registered(monkeypatch):
-    monkeypatch.setattr("opalabot.models_store.get_connection", lambda cid: None)
-    seen = []
-    monkeypatch.setattr(
-        "opalabot.provider_models.list_provider_models",
-        lambda conn: seen.append(conn) or ["qwen3:8b"],
-    )
-    responses = await _get(AsyncHTTPServer(), {"connection_id": ["ollama-local"]})
-    assert responses == [(200, {"models": ["qwen3:8b"]})]
-    assert seen[0]["provider"] == "ollama"
-    assert seen[0]["api_base"] == "http://localhost:11434/v1"
-    assert seen[0]["registered"] is False
-
-
 @pytest.fixture
 def store(tmp_path, monkeypatch):
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models.json")
@@ -222,14 +178,3 @@ async def _post_import(server, body):
     return responses
 
 
-@pytest.mark.asyncio
-async def test_import_endpoint_registers_and_reports_the_count(store):
-    server = AsyncHTTPServer()
-    responses = await _post_import(server, {"connection_id": "router", "names": ["p", "q"]})
-    assert responses[0][0] == 200
-    assert responses[0][1]["added_count"] == 2
-    assert [m["id"] for m in responses[0][1]["models"]] == ["openrouter/p", "openrouter/q"]
-    assert (await _post_import(server, {"connection_id": "router", "names": "p"}))[0][0] == 400
-    assert await _post_import(server, {"connection_id": "nope", "names": ["p"]}) == [
-        (400, {"error": "No connection with id nope."})
-    ]

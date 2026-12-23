@@ -14,7 +14,7 @@ registration (RFC 7591). A server that supports neither needs a client the user
 registered in advance (the connector's ``oauth_client_id``).
 
 *Redirect URI.* The consent page runs in the system browser (identity providers
-refuse embedded webviews, see cloud/oauth.py) and redirects to a loopback
+refuse embedded webviews, see loopback_oauth.py) and redirects to a loopback
 listener. Authorization servers differ on whether a loopback redirect may vary
 its port (RFC 8252 §7.3 says it may; many match exactly), so the listener binds
 one of a few fixed ports, `LOOPBACK_PORTS`, and every one of them is listed in
@@ -36,7 +36,7 @@ import os
 import urllib.parse
 from typing import Callable, Optional
 
-from ..cloud.oauth import DEFAULT_AUTH_TIMEOUT, LoopbackReceiver, open_in_browser
+from ..loopback_oauth import DEFAULT_AUTH_TIMEOUT, LoopbackReceiver, open_in_browser
 from .credentials import FileTokenStorage
 from .store import Connector
 

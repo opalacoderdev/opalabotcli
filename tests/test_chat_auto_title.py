@@ -32,8 +32,6 @@ from opalabot.chat_title import (
     format_conversation_for_title,
     generate_chat_title,
 )
-from opalabot.cloud.chats import export_project, merge_into_database
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.project import ProjectStore, tutorial_chat_id
 
 
@@ -83,17 +81,6 @@ def _stub_llm_agent(monkeypatch, response_or_fn):
     monkeypatch.setattr(agent_mod, "LLMAgentBlock", FakeAgent)
     monkeypatch.setattr("opalabot.litellm_compat.wrap_agent_litellm_compat", lambda agent: agent)
     return captured
-
-
-def _server_with_capture():
-    server = AsyncHTTPServer()
-    responses = []
-
-    def mock_send_response(_writer, status_code, body, content_type="text/plain"):
-        responses.append((status_code, json.loads(body.decode("utf-8")), content_type))
-
-    server.send_response = mock_send_response
-    return server, responses
 
 
 # ─── ProjectStore persistence & invariants ────────────────────────────────────
@@ -328,122 +315,6 @@ async def test_auto_title_chat_automatic_once_and_forced_on_demand(tmp_path, mon
 # ─── HTTP API endpoints ───────────────────────────────────────────────────────
 
 
-@pytest.mark.asyncio
-async def test_chat_api_create_list_auto_and_forced_rename(tmp_path, monkeypatch):
-    db_path, store = _make_project(tmp_path)
-    monkeypatch.setattr("opalabot.config.DEFAULT_DB_PATH", db_path)
-    titles = iter(["TikZ Flowchart Diagram", "Custom Topic Summary"])
-    captured = _stub_llm_agent(monkeypatch, lambda _prompt: next(titles))
-    monkeypatch.setattr("opalabot.config.resolve_model_route", lambda model, kwargs: model)
-
-    server, responses = _server_with_capture()
-    writer = AsyncMock()
-
-    # 1. Create a default-named chat and a custom-named chat.
-    await server.route_api(
-        "POST", "/api/chat/create", {}, {},
-        json.dumps({"project_name": "myproj", "chat_name": "Chat 1", "auto_title_pending": True}).encode(),
-        writer,
-    )
-    status, default_chat, _ = responses.pop()
-    assert status == 200
-    assert default_chat["auto_title_pending"] is True
-
-    await server.route_api(
-        "POST", "/api/chat/create", {}, {},
-        json.dumps({"project_name": "myproj", "chat_name": "Custom Name", "auto_title_pending": False}).encode(),
-        writer,
-    )
-    status, custom_chat, _ = responses.pop()
-    assert status == 200
-    assert custom_chat["auto_title_pending"] is False
-
-    # 2. /api/chat/list exposes auto_title_pending per chat.
-    await server.route_api("GET", "/api/chat/list", {"project_name": ["myproj"]}, {}, b"", writer)
-    status, list_body, _ = responses.pop()
-    assert status == 200
-    by_id = {c["id"]: c for c in list_body["chats"]}
-    assert by_id[default_chat["id"]]["auto_title_pending"] is True
-    assert by_id[custom_chat["id"]]["auto_title_pending"] is False
-
-    # 3. After first user message, automatic call renames the default chat.
-    proj = store.load("myproj", chat_id=default_chat["id"])
-    store.append_message(proj, "user", "Draw a TikZ flowchart for my methodology.")
-    await server.route_api(
-        "POST", "/api/chat/auto-title", {}, {},
-        json.dumps({"project_name": "myproj", "chat_id": default_chat["id"]}).encode(),
-        writer,
-    )
-    status, body, _ = responses.pop()
-    assert status == 200
-    assert body["renamed"] is True
-    assert body["name"] == "TikZ Flowchart Diagram"
-    assert body["auto_title_pending"] is False
-    assert captured["calls"] == 1
-
-    # 4. Custom-named chat is NOT auto-renamed when force is False...
-    proj_custom = store.load("myproj", chat_id=custom_chat["id"])
-    store.append_message(proj_custom, "user", "Summarize the project architecture.")
-    await server.route_api(
-        "POST", "/api/chat/auto-title", {}, {},
-        json.dumps({"project_name": "myproj", "chat_id": custom_chat["id"], "force": False}).encode(),
-        writer,
-    )
-    status, body, _ = responses.pop()
-    assert status == 200
-    assert body["renamed"] is False
-    assert body["reason"] == "not_eligible"
-    assert captured["calls"] == 1
-
-    # 5. ...but clicking "Auto-rename" (force=True) renames it from its conversation.
-    await server.route_api(
-        "POST", "/api/chat/auto-title", {}, {},
-        json.dumps({"project_name": "myproj", "chat_id": custom_chat["id"], "force": True}).encode(),
-        writer,
-    )
-    status, body, _ = responses.pop()
-    assert status == 200
-    assert body["renamed"] is True
-    assert body["name"] == "Custom Topic Summary"
-    assert captured["calls"] == 2
-
-
-@pytest.mark.asyncio
-async def test_chat_auto_title_endpoint_validation_and_error_handling(tmp_path, monkeypatch):
-    db_path, store = _make_project(tmp_path)
-    monkeypatch.setattr("opalabot.config.DEFAULT_DB_PATH", db_path)
-    server, responses = _server_with_capture()
-    writer = AsyncMock()
-
-    await server.route_api("POST", "/api/chat/auto-title", {}, {}, b"{}", writer)
-    assert responses.pop()[0] == 400
-
-    await server.route_api(
-        "POST", "/api/chat/auto-title", {}, {},
-        json.dumps({"project_name": "ghost", "chat_id": "c1"}).encode(),
-        writer,
-    )
-    assert responses.pop()[0] == 404
-
-    store.create_chat("myproj", "c-err", "Chat 1", auto_title_pending=True)
-    proj = store.load("myproj", chat_id="c-err")
-    store.append_message(proj, "user", "Hello")
-    _stub_llm_agent(monkeypatch, RuntimeError("provider offline"))
-    monkeypatch.setattr("opalabot.config.resolve_model_route", lambda model, kwargs: model)
-
-    await server.route_api(
-        "POST", "/api/chat/auto-title", {}, {},
-        json.dumps({"project_name": "myproj", "chat_id": "c-err"}).encode(),
-        writer,
-    )
-    status, body, _ = responses.pop()
-    assert status == 200
-    assert body["renamed"] is False
-    assert body["reason"] == "error"
-    assert "provider offline" in body["error"]
-    assert store.is_auto_title_pending("myproj", "c-err") is False
-
-
 # ─── CLI integration ──────────────────────────────────────────────────────────
 
 
@@ -485,17 +356,3 @@ async def test_cli_run_turn_auto_titles_first_question_and_chat_auto_rename(tmp_
 # ─── Cloud sync isolation ─────────────────────────────────────────────────────
 
 
-def test_cloud_export_keeps_auto_title_pending_machine_local(tmp_path):
-    db_path, store = _make_project(tmp_path)
-    store.create_chat("myproj", "c1", "Chat 1", auto_title_pending=True)
-
-    exported = export_project("myproj", db_path=db_path)
-    assert len(exported["chats"]) == 1
-    assert "auto_title_pending" not in exported["chats"][0]
-
-    db_path2 = str(tmp_path / "target.db")
-    store2 = ProjectStore(db_path=db_path2)
-    store2.create(name="myproj", mode="plan", model="fake/model", project_path=str(tmp_path / "p2"))
-    exported["chats"][0]["auto_title_pending"] = 1
-    merge_into_database("myproj", exported, db_path=db_path2)
-    assert store2.is_auto_title_pending("myproj", "c1") is False

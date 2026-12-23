@@ -10,7 +10,6 @@ import pytest
 from opalabot import mcp_plugins
 from opalabot.assetstore import VALID_TYPES, install_asset, list_assets
 from opalabot.connectors import store
-from opalabot.ide_server import AsyncHTTPServer
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -138,47 +137,6 @@ def test_missing_python_is_a_clear_error(monkeypatch):
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
-
-
-def _api_harness():
-    server = AsyncHTTPServer()
-    responses = []
-    server.send_response = lambda _w, status, body, content_type="text/plain": responses.append(
-        (status, json.loads(body.decode("utf-8")))
-    )
-    server._refresh_live_orchestrator = lambda: None
-    return server, responses
-
-
-@pytest.mark.asyncio
-async def test_listing_reports_support_and_install_state_without_a_project(demo, home):
-    server, responses = _api_harness()
-
-    await server.route_api("GET", "/api/assets", {"type": ["mcp_plugin"]}, {}, b"", AsyncMock())
-    entry = responses[-1][1]["assets"][0]
-    assert (entry["id"], entry["supported"], entry["installed"]) == ("demo-plugin", True, False)
-    assert entry["platformNote"] == "Windows 11"
-
-    body = json.dumps({"id": "demo-plugin", "type": "mcp_plugin"}).encode()
-    await server.route_api("POST", "/api/assets/install", {}, {}, body, AsyncMock())
-    status, payload = responses[-1]
-    assert status == 200 and payload["connectorId"] == "demo"
-
-    await server.route_api("GET", "/api/assets", {"type": ["mcp_plugin"]}, {}, b"", AsyncMock())
-    assert responses[-1][1]["assets"][0]["installed"] is True
-
-
-@pytest.mark.asyncio
-async def test_install_endpoint_answers_an_unsupported_platform_with_the_reason(demo, home, monkeypatch):
-    monkeypatch.setattr(mcp_plugins, "current_platform", lambda: "macos")
-    server, responses = _api_harness()
-
-    body = json.dumps({"id": "demo-plugin", "type": "mcp_plugin"}).encode()
-    await server.route_api("POST", "/api/assets/install", {}, {}, body, AsyncMock())
-
-    status, payload = responses[-1]
-    assert status == 400
-    assert "windows only" in payload["error"]
 
 
 # ---------------------------------------------------------------------------

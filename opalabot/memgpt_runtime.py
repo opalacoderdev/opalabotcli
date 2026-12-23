@@ -48,7 +48,6 @@ from .tools import (
     web_search,
     analyze_image,
     read_content_pos,
-    get_editor_state,
     set_project_context,
 )
 from .config import (
@@ -781,10 +780,9 @@ def build_run_skill_tool(
         )
 
         # Helpers get the helper toolset and return their report as normal text.
-        # Resolved before the prompt, which lists exactly these tools -- including
-        # the front-end filter, so the helper's prompt and its toolset agree.
-        from .prompt_surface import tools_for_surface
-        tools = tools_for_surface(list(get_helper_tools(vision=helper_vision)))
+        # Resolved before the prompt, which lists exactly these tools, so the
+        # helper's prompt and its toolset agree.
+        tools = list(get_helper_tools(vision=helper_vision))
 
         system = (
             worker_profile_spec["worker_intro"]()
@@ -1632,11 +1630,10 @@ def _chat_orchestrator_body(project_path: str) -> str:
         "Execute actions only through native tool calls.\n"
         "1. The runtime prepends today's date to this prompt. You MUST use web_search before answering, refusing, or delegating whenever (a) the request is time-sensitive (recent, latest, current, future-dated), (b) it names a concept, entity, acronym, paper or product you do not confidently recognize or that looks misspelled, or (c) it needs exact external data you cannot recall verbatim. You MUST NOT hallucinate dates or assume something did not happen without first searching the web.\n"
         "2. Return the final user-facing answer as normal text. JSON and Markdown in text are answers, never tool calls; use native tool calls only when executing an action.\n"
-        "3. You are the main agent: you do the user's task yourself. Use your tools (search_code, find_symbol, code_outline, read_file, read_content_pos, get_editor_state, write_file, edit_file, replace_content_range, write_content_pos, web_search, get_project_overview, search_conversation_history) to investigate and to make every change. "
+        "3. You are the main agent: you do the user's task yourself. Use your tools (search_code, find_symbol, code_outline, read_file, read_content_pos, write_file, edit_file, replace_content_range, write_content_pos, web_search, get_project_overview, search_conversation_history) to investigate and to make every change. "
         "write_file is the only tool that creates a new file; edit_file, write_content_pos and replace_content_range require the file to already exist. "
         "To change existing text, prefer edit_file: it finds the passage by its exact text, so an earlier edit cannot shift it the way line numbers shift. "
-        "You also run commands yourself with run_command (non-interactive), run_python_script, run_interactive_command (commands that prompt the user) and run_background_command (servers and other long-running processes). "
-        "Compile LaTeX with compile_latex (Tectonic, the IDE's engine), never by looking for pdflatex in the shell.\n"
+        "You also run commands yourself with run_command (non-interactive), run_python_script, run_interactive_command (commands that prompt the user) and run_background_command (servers and other long-running processes).\n"
         "4. If the user asks about something you do not know, search for it with web_search instead of guessing or replying that you have no information about it - a term missing from your training data is a reason to search, not a reason to refuse. If the user asks for something in the project, use get_project_overview to explore the project structure and read_file to read files.\n"
         "5. Whenever the user asks a question involving dates, time, recent events, latest events, sports, news, public figures, APIs, niche terminology, or potentially anachronistic information, you must search the web for updated information. Search public/external knowledge only: workspace questions go to the project read tools, and anything depending on the user's preference goes to ask_question.\n"
         "6. Skills come in two kinds, listed below. A skill under 'Skills you carry out yourself' is loaded with load_skill and then done by you. A helper under 'Helpers' is an ephemeral agent you call with run_skill for an auxiliary job -- reading or summarising a long document, extracting, condensing a log, researching the web; it returns data and never changes project files. CRITICAL: use only names printed in those lists. NEVER invent skill names like 'search_files', 'list_files', 'modify_file', or 'run_cmd'.\n"
@@ -1713,9 +1710,9 @@ def chat_orchestrator_system_prompt(project, store=None) -> str:
     holds_tools = _holds_tools(features, project_mode)
     mode_instructions = get_profile(profile)["mode_instructions"](project_mode, features)
 
-    # Each front-end is told about its own affordances only: the desktop chat
-    # refuses the terminal commands, and the terminal has no editor for
-    # `get_editor_state` (opalabot/prompt_surface.py).
+    # Each front-end is told about its own affordances only: a reply read
+    # outside the terminal cannot use the terminal's commands
+    # (opalabot/prompt_surface.py).
     from .prompt_surface import body_for_surface
     from .prompt_profiles import concise_body, disabled_features_block, render_detailed_body
     if detailed:
@@ -1837,9 +1834,6 @@ def chat_orchestrator_system_prompt(project, store=None) -> str:
         parts.append(_TERMINAL_REPLY_BLOCK)
     elif surface == REPLY_SURFACE_BACKGROUND:
         parts.append(_BACKGROUND_REPLY_BLOCK)
-    elif "ide" in selected:
-        from .prompt_profiles import feature_tool_names
-        parts.append(desktop_workspace_block(held=feature_tool_names(features)))
     return "".join(parts)
 
 
@@ -1853,17 +1847,16 @@ def _select_tools(tools, names) -> list:
 #: window and hand it tools that need one.
 _BACKGROUND_REPLY_BLOCK = (
     "\n## Where this turn runs: in the background\n"
-    "A monitor started this turn while no OpalaBot window has this chat open, and nobody is "
-    "watching. There is no editor, PDF pane or terminal tab to show things in; work with the "
-    "project's files and your tools. Your reply is stored in this chat and read later in the "
-    "desktop app, which renders Markdown and typesets math, so write it as you would there -- it "
-    "is the user's only account of what you did.\n"
+    "A monitor started this turn and nobody is watching; work with the project's files and "
+    "your tools. Your reply is stored in this chat and read later, usually in a plain-text "
+    "terminal, and it is the user's only account of what you did: write plain prose with simple "
+    "`-` lists, without Markdown headings, tables or typeset math.\n"
 )
 
 
 #: Appended when the replies are read in a terminal (`agent_stdin.reply_surface`).
-#: The skill bodies are written for the desktop chat, which renders Markdown and
-#: typesets math; in a terminal every `**`, `$\frac{a}{b}$` and `![img](path)`
+#: The skill bodies were written for a chat that renders Markdown and typesets
+#: math; in a terminal every `**`, `$\frac{a}{b}$` and `![img](path)`
 #: is printed literally. Last in the prompt so it wins over the skill body's
 #: "display images with Markdown" instruction. It governs the chat text only:
 #: the files the agent writes keep whatever syntax their format requires.
@@ -1884,67 +1877,6 @@ _TERMINAL_REPLY_BLOCK = (
     "- This is about your chat text only. Files you write keep the syntax their format "
     "requires: .tex stays LaTeX, .md stays Markdown.\n"
 )
-
-
-#: The parts of the desktop window and the orchestrator tool that reaches each,
-#: as (tool, line). Each tool's own description says what it does and how to
-#: call it; this is only the map of the place they all act on, so the agent
-#: knows that compiling reloads the pane the user is looking at and that its
-#: terminal is the user's terminal. Do not restate the descriptions here: every
-#: request already carries them (PROJECT_DESIGN 2.8).
-_DESKTOP_WORKSPACE_PARTS = (
-    ("get_editor_state",
-     "**Editor tabs** — `get_editor_state` reads what is open and selected."),
-    ("open_file",
-     "`open_file` and `close_file` change which tabs are shown, never a file."),
-    ("compile_latex",
-     "**PDF pane** — `compile_latex` is the editor's own Compile: the pane reloads, and a "
-     "failure fills its error card and the Problems panel."),
-    ("reveal_in_pdf",
-     "`reveal_in_pdf` scrolls that pane to where a source line was typeset."),
-    ("get_problems",
-     "**Problems panel** — `get_problems` reads it, including a compile the user ran."),
-    ("read_terminal",
-     "**Main terminal** — the user's own shell tab: `read_terminal` reads it."),
-    ("run_background_command",
-     "`run_background_command` types a long-running command into that terminal."),
-    ("run_interactive_command",
-     "**Interactive terminal popup** — `run_interactive_command` opens one."),
-    ("set_layout",
-     "**Layout** — `set_layout` switches the window's layout."),
-)
-
-
-def desktop_workspace_block(held: set[str] | None = None) -> str:
-    """The map of the desktop window, for the tools the main agent holds.
-
-    Rendered only on the desktop surface. The main agent holds every part under
-    both policies (PROJECT_DESIGN 2.23); *held* narrows the map to the tools an
-    agent holds when not every feature is selected.
-    """
-    from .prompt_surface import GUI_ONLY_TOOLS
-    from .tools import get_workspace_action_tools
-
-    if held is None:
-        held = set(GUI_ONLY_TOOLS)
-        held |= {str(getattr(tool, "name", "")) for tool in get_workspace_action_tools()}
-    parts = [f"- {line}" for tool, line in _DESKTOP_WORKSPACE_PARTS if tool in held]
-    # Name read_file only to an agent that holds it (PROJECT_DESIGN 2.6).
-    reading = (" — `read_file` does that without moving the user's view —"
-               if held is None or "read_file" in held else "")
-    return (
-        "\n## The IDE you work in\n"
-        "You run inside the OpalaBot desktop IDE, and the user is watching the same window while "
-        "you work. Its parts are within your reach:\n"
-        + "\n".join(parts) + "\n"
-        "Use the window the way a colleague at the user's screen would: when you finish changing "
-        "a file the user will want to look at, open it focused at the line that matters, or "
-        "reveal that line in the PDF when the typeset result is what they care about. Do not "
-        f"hop between tabs as a way of reading{reading} and close only tabs you opened or were "
-        "asked to close. The layout is the user's "
-        "choice: change it only when they ask or when what you are showing cannot be seen in the "
-        "current one.\n"
-    )
 
 
 def build_chat_orchestrator(project, store=None) -> MemGPTAgentBlock:
@@ -1995,18 +1927,16 @@ def build_chat_orchestrator(project, store=None) -> MemGPTAgentBlock:
     enable_achievements = model_params.get("enable_achievements", True)
     
     from .agent_stdin import wrap_tool
-    from .tools import create_plan, ask_question, get_code_navigation_tools, get_diagnostic_tools, get_ide_control_tools
+    from .tools import create_plan, ask_question, get_code_navigation_tools, get_diagnostic_tools
 
     # Read/answer tools the main agent holds in every mode. The memory tools
-    # write, but only to core memory -- never to the user's files. Neither do
-    # the IDE control tools: they move the window, not the project. `load_skill`
+    # write, but only to core memory -- never to the user's files. `load_skill`
     # only reads a skill's instructions, so planning can use it too.
     orchestrator_tools = [
         wrap_tool(ask_question),
         wrap_tool(read_core_memory),
         wrap_tool(read_file),
         wrap_tool(read_content_pos),
-        wrap_tool(get_editor_state),
         wrap_tool(search_code),
         *(wrap_tool(tool) for tool in get_code_navigation_tools()),
         wrap_tool(get_project_overview),
@@ -2015,7 +1945,6 @@ def build_chat_orchestrator(project, store=None) -> MemGPTAgentBlock:
         wrap_tool(web_search),
         wrap_tool(analyze_image),
         *(wrap_tool(tool) for tool in get_diagnostic_tools()),
-        *(wrap_tool(tool) for tool in get_ide_control_tools()),
         wrap_tool(build_load_skill_tool(project_path, model_prompt_profile(model))),
         # Read-only subagents (PROJECT_DESIGN 2.30): their tools are all safe, so
         # planning may use them too.
@@ -2029,13 +1958,6 @@ def build_chat_orchestrator(project, store=None) -> MemGPTAgentBlock:
     if _normalize_user_memory_mode(getattr(project, "user_memory_mode", "")) == "write":
         from .tools import append_user_memory, forget_user_memory
         orchestrator_tools.extend([wrap_tool(append_user_memory), wrap_tool(forget_user_memory)])
-
-    # The terminal has no editor to report, and the snapshot a desktop session
-    # staged earlier is not what a terminal user is looking at. Filtered here,
-    # at the one place both role lists are composed from
-    # (opalabot/prompt_surface.py).
-    from .prompt_surface import tools_for_surface
-    orchestrator_tools = tools_for_surface(orchestrator_tools)
 
     # Monitors (PROJECT_DESIGN 2.24). Listing, pausing and cancelling are safe;
     # registering is gated like any execution, since a monitor keeps reaching the

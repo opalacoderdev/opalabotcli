@@ -8,7 +8,6 @@ import pytest
 from agenticblocks.blocks.llm.agent import LLMAgentBlock
 from agenticblocks.blocks.llm.memgpt_agent import MemGPTAgentBlock
 from agenticblocks.utils.messages import prepend_user_prompt
-from test_update_project_git_root import api, _update
 
 
 @pytest.mark.parametrize('agent_class', [LLMAgentBlock, MemGPTAgentBlock])
@@ -44,48 +43,3 @@ def test_empty_and_text_prefix():
     assert messages[0]['content'] == 'Question'
 
 
-@pytest.mark.asyncio
-async def test_project_prefix_save_reload_clear_and_validation(api):
-    assert api.store.load('myproj').user_prompt_prefix == ''
-    prefix = '  Preserve citations.\n\nKeep equations intact.  '
-    status, body = await _update(api, {'project_name': 'myproj', 'user_prompt_prefix': prefix})
-    assert status == 200
-    assert body['user_prompt_prefix'] == prefix
-    assert api.store.load('myproj').user_prompt_prefix == prefix
-    assert api.store.list_projects()[0]['user_prompt_prefix'] == prefix
-    await _update(api, {'project_name': 'myproj', 'description': 'Changed'})
-    assert api.store.load('myproj').user_prompt_prefix == prefix
-    for value in (None, 1, [], {}):
-        status, _ = await _update(api, {'project_name': 'myproj', 'user_prompt_prefix': value})
-        assert status == 400
-        assert api.store.load('myproj').user_prompt_prefix == prefix
-    status, _ = await _update(api, {'project_name': 'myproj', 'user_prompt_prefix': ''})
-    assert status == 200
-    assert api.store.load('myproj').user_prompt_prefix == ''
-
-
-def test_single_shot_transforms_never_receive_the_prefix():
-    """The prefix instructs the chat agent; translation and prompt evolution are transforms.
-
-    ``prepend_user_prompt`` fuses the prefix into the same user message as the
-    payload, so a translator that received it translated it and showed it to
-    the user as the translation, and prompt evolution rewrote it into the
-    refined prompt. Neither call site takes the parameter any more.
-    """
-    import inspect
-    from opalabot.ide_server import _execute_prompt_evolution
-    from opalabot.translation import execute_translation
-
-    for func in (execute_translation, _execute_prompt_evolution):
-        assert 'user_prompt_prefix' not in inspect.signature(func).parameters
-
-
-def test_existing_database_migrates_without_losing_project(api):
-    import sqlite3
-    from opalabot.project import ProjectStore
-    with sqlite3.connect(api.store.db_path) as connection:
-        connection.execute('ALTER TABLE projects DROP COLUMN user_prompt_prefix')
-    reopened = ProjectStore(db_path=api.store.db_path)
-    assert reopened.load('myproj').user_prompt_prefix == ''
-    assert reopened.load('myproj').description == 'before'
-    assert reopened.list_projects()[0]['user_prompt_prefix'] == ''

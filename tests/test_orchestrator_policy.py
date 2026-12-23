@@ -31,10 +31,8 @@ WRITE_TOOLS = {
 }
 
 # Command execution is part of the same authority as writing: an agent allowed
-# to rewrite main.tex but not to run pdflatex on it holds half an authority.
+# to rewrite a file but not to run the build on it holds half an authority.
 EXEC_TOOLS = {
-    # Runs Tectonic and writes the PDF: execution authority, like a shell command.
-    "compile_latex",
     # Runs the user's LibreOffice and writes the converted file.
     "convert_office_document",
     "run_command",
@@ -336,7 +334,7 @@ def test_building_the_orchestrator_records_the_tools_its_groups_grant(tmp_path, 
 
     project = _catalog(
         tmp_path, monkeypatch, "ollama/small",
-        prompt_features=["web", "read", "commands", "latex", "ask"],
+        prompt_features=["web", "read", "commands", "ask"],
     )
     names = _tool_names(project)
     assert "run_command" in names and "write_file" not in names

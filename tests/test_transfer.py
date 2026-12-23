@@ -9,7 +9,7 @@ import os
 
 import pytest
 
-from opalabot import transfer, transfer_api, transfer_cli
+from opalabot import transfer, transfer_cli
 from opalabot.connectors import store as cstore
 from opalabot.monitors import store as mst
 from opalabot.project import ProjectStore
@@ -227,13 +227,3 @@ class TestInterfaces:
         with pytest.raises(transfer.TransferError, match="KEY.NAME=VALUE"):
             transfer_cli.parse_secrets(["bearer_token=x"])
 
-    def test_api_round_trip(self, machines):
-        _monitor()
-        status, body = asyncio.run(transfer_api.handle("/api/transfer/export", "POST", {}))
-        assert status == 200 and len(body["bundle"]["monitors"]) == 1
-        machines("target")
-        status, report = asyncio.run(transfer_api.handle(
-            "/api/transfer/import", "POST", {"bundle": body["bundle"]}))
-        assert status == 200 and report["imported"] == 1
-        status, error = asyncio.run(transfer_api.handle("/api/transfer/import", "POST", {"bundle": {}}))
-        assert status == 400 and "not a OpalaBot transfer bundle" in error["error"]

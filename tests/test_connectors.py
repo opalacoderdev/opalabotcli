@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from opalabot.connectors import agent_tools, api, credentials, oauth, store
+from opalabot.connectors import agent_tools, credentials, oauth, store
 from opalabot.connectors.manager import ConnectorUnavailable, get_manager
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -350,42 +350,6 @@ async def test_a_server_that_does_not_start_reports_why():
 
 # ─── API ─────────────────────────────────────────────────────────────────────
 
-@pytest.mark.asyncio
-async def test_api_create_list_update_delete():
-    refreshed = []
-    status, body = await api.handle("/api/connectors/create", "POST", {"connector": {
-        "id": "api", "name": "API", "url": "https://api.example/mcp", "auth": "bearer", "bearer_token": "s3cr3t-value",
-    }}, {}, refresh_agent=lambda: refreshed.append(1))
-    assert status == 200 and body["connector"]["has_bearer_token"] and "bearer_token" not in body["connector"]
-
-    status, body = await api.handle("/api/connectors", "GET", {}, {})
-    assert status == 200 and [c["id"] for c in body["connectors"]] == ["api"]
-    assert body["connectors"][0]["state"]["status"] == "disconnected"
-    assert "s3cr3t-value" not in json.dumps(body)
-
-    status, body = await api.handle("/api/connectors/update", "POST",
-                                    {"id": "api", "connector": {"url": "https://other.example/mcp"}}, {},
-                                    refresh_agent=lambda: refreshed.append(1))
-    assert status == 200 and body["endpoint_changed"]
-
-    status, body = await api.handle("/api/connectors/create", "POST",
-                                    {"connector": {"id": "api", "name": "dup", "url": "https://x.example/mcp"}}, {})
-    assert status == 400 and "already exists" in body["error"]
-
-    status, _ = await api.handle("/api/connectors/delete", "POST", {"id": "api"}, {},
-                                 refresh_agent=lambda: refreshed.append(1))
-    assert status == 200 and store.list_connectors() == []
-    assert len(refreshed) == 3
-
-
-@pytest.mark.asyncio
-async def test_api_reports_an_unreadable_registry():
-    path = store.connectors_path()
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    Path(path).write_text("[]", encoding="utf-8")
-    status, body = await api.handle("/api/connectors", "GET", {}, {})
-    assert status == 200 and body["connectors"] == [] and "cannot be read" in body["error"]
-
 
 # ─── Client metadata document and CLI parsing ────────────────────────────────
 
@@ -498,16 +462,6 @@ def test_the_requested_scope_replaces_the_advertised_one():
     assert with_scope(url, "") == url
 
 
-def test_every_preset_is_translated():
-    from opalabot.connectors import presets
-
-    pt = json.loads((ROOT / "gui_src" / "src" / "i18n" / "locales" / "pt-BR.json").read_text(encoding="utf-8"))
-    translated = pt["connectors"]["presets"]
-    for preset in presets.PRESETS:
-        assert {"name", "description"} <= set(translated[preset.key]), preset.key
-        assert ("setup" in translated[preset.key]) == bool(preset.setup), preset.key
-
-
 def test_call_timeout_is_bounded_and_zero_means_no_limit():
     base = {"id": "a", "name": "A", "url": "https://a.example/mcp"}
     assert store.create_connector(base).call_timeout == store.DEFAULT_CALL_TIMEOUT
@@ -551,16 +505,6 @@ def test_connect_timeout_is_bounded():
         store.create_connector({"id": "a", "name": "A", "url": "https://a.example/mcp", "connect_timeout": 1})
     connector = store.create_connector({"id": "a", "name": "A", "url": "https://a.example/mcp", "connect_timeout": "120"})
     assert connector.connect_timeout == 120
-
-
-@pytest.mark.asyncio
-async def test_api_lists_the_presets():
-    status, body = await api.handle("/api/connectors/presets", "GET", {}, {})
-    assert status == 200
-    by_key = {p["key"]: p for p in body["presets"]}
-    assert {"x-readonly", "x-docs", "notion", "filesystem"} <= set(by_key)
-    assert "x" not in by_key  # no preset acts on an X account (PROJECT_DESIGN 2.25)
-    assert isinstance(by_key["filesystem"]["requirement_found"], bool)
 
 
 def test_cli_add_preset_parser():

@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "opalabot"
 version = "0.3.0"
-description = "OpalaBot: a free, open-source AI bot for the desktop and the terminal - files, code, shell, web, documents and background monitors"
+description = "OpalaBot CLI: a free, open-source AI agent for the terminal - files, code, shell, web, documents and background monitors"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
@@ -61,48 +61,19 @@ dependencies = [
     "pytest-asyncio>=0.23.0",
 ]
 
-# The base install is the command-line interface: `pip install opalabot` (or
-# `uv tool install opalabot`) gives a working agent -- projects, skills, tools,
-# LaTeX compilation through a `tectonic` on PATH -- with no desktop stack.
-#
-# The desktop application needs the `gui` extra. Qt alone is several hundred MB
-# that the CLI never imports: every Qt and pywebview import in the package is
-# inside a function of `opalabot/ide_server.py`, so requiring them of every
-# install only made the CLI expensive, never more capable. `opalabot --gui`
-# without the extra fails with a diagnostic naming it (opalabot/cli.py), rather
-# than falling back to a different interface than the one that was asked for.
+# The base install is the whole product: the command-line agent. There is no
+# desktop window in this distribution (docs/specs/gui_cli_contract.md); a
+# graphical front-end talks to it over ACP and MCP.
 [project.optional-dependencies]
 embeddings = ["sentence-transformers>=3.0.0"]
 
-# Local speech-to-text for the chat's dictation button (opalabot/transcription.py).
-# MIT, CPU-only, and it brings ctranslate2 + av rather than torch. Models are
-# downloaded on demand, not bundled.
-speech = ["faster-whisper>=1.1.0"]
-
-gui = [
-    "pywebview>=4.0",
-    "pywinpty>=2.0.0; sys_platform == 'win32'",
-    # The Windows window is WebView2 through WinForms (opalabot/windows_webview.py),
-    # and the monitors' tray icon is a WinForms NotifyIcon (monitors/tray_windows.py):
-    # both import pythonnet. pywebview already requires it on Windows; it is
-    # declared because OpalaBot imports it itself.
+# The monitors' tray icon (opalabot/monitors/tray.py, tray_windows.py): Qt on
+# macOS and Linux, WinForms through pythonnet on Windows. Without it the tray is
+# reported as unavailable and the monitors run unchanged.
+tray = [
     "pythonnet>=3.0.0; sys_platform == 'win32'",
-    # Qt is the window on macOS and Linux only; Windows has none (PROJECT_DESIGN.md
-    # 2.16.1). Oldest Qt verified to run OpalaBot; see requirements.txt (6.8: PDF
-    # viewer breaks; 6.10.2: agent crashes). One shared ceiling keeps all four on
-    # the same Qt minor: PyQt6-WebEngine does not constrain PyQt6-Qt6, and PyQt6
-    # 6.12 alone broke a build.
     "PyQt6>=6.11.0,<6.12; sys_platform != 'win32'",
     "PyQt6-Qt6>=6.11.2,<6.12; sys_platform != 'win32'",
-    "PyQt6-WebEngine>=6.11.0,<6.12; sys_platform != 'win32'",
-    "PyQt6-WebEngine-Qt6>=6.11.2,<6.12; sys_platform != 'win32'",
-    "qtpy>=2.4.0; sys_platform != 'win32'",
-    "faster-whisper>=1.1.0",
-]
-
-# What the packaged desktop releases install.
-all = [
-    "opalabot[gui,embeddings]",
 ]
 
 [project.urls]
@@ -114,20 +85,13 @@ opalabot = "opalabot.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["opalabot", "agenticblocks"]
-# The Google OAuth client is injected at build time and is .gitignore'd, and
-# hatchling drops VCS-ignored files by default — which shipped every installed
-# build without a client, so Cloud sync could only answer
-# "this build carries no Google OAuth client" and sent the user to the Google
-# Cloud console. `artifacts` is the exception list for exactly this: generated
-# files that must be packaged. A missing file simply does not match, so a
-# checkout without credentials still builds.
+# Generated files that must be packaged although they are VCS-ignored
+# (hatchling drops those by default). A missing file simply does not match.
 artifacts = [
-    "opalabot/cloud/providers/bundled_google_client.json",
     "opalabot/web_rag_seeds.json",
 ]
 
 [tool.hatch.build.targets.wheel.force-include]
 "config.yaml" = "opalabot/config.yaml"
 "skills" = "opalabot/skills"
-"templates" = "opalabot/assetstore/templates"
 "mcp_plugins" = "opalabot/assetstore/mcp_plugins"

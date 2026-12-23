@@ -23,8 +23,8 @@ def test_a_failed_write_keeps_the_old_file_and_leaves_no_temp(tmp_path, monkeypa
     def failing_replace(source, destination):
         raise OSError("disk full")
 
-    import opalabot.cloud.atomic as cloud_atomic
-    monkeypatch.setattr(cloud_atomic, "replace_file", failing_replace)
+    import opalabot.file_replace as file_replace
+    monkeypatch.setattr(file_replace, "replace_file", failing_replace)
     with pytest.raises(OSError):
         write_text_atomic(str(target), "new")
     assert target.read_text(encoding="utf-8") == "old"

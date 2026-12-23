@@ -19,8 +19,6 @@ import pytest
 
 from agenticblocks.blocks.speech import SpeechSynthesisError, phoneme_ids
 from agenticblocks.blocks.speech import local_onnx, phonemes
-from opalabot import voice_store
-from opalabot.voice_store import VoiceStoreError
 
 
 # ─── Phoneme mapping ─────────────────────────────────────────────────────────
@@ -246,57 +244,6 @@ async def test_the_adapter_refuses_without_a_selected_voice():
 
 # ─── Voice store ─────────────────────────────────────────────────────────────
 
-@pytest.fixture
-def store(tmp_path, monkeypatch):
-    monkeypatch.setattr(voice_store, "voices_dir", lambda: tmp_path / "voices")
-    return tmp_path / "voices"
-
-
-@pytest.mark.parametrize("key", ["../../etc/passwd", "a/b", "", "  ", "x" * 200, "./x"])
-def test_a_voice_key_cannot_escape_the_voice_directory(store, key):
-    # The key arrives from the client and names a directory.
-    with pytest.raises(VoiceStoreError) as exc:
-        voice_store.voice_path(key)
-    assert exc.value.kind == "bad_request"
-
-
-def test_a_valid_key_resolves_inside_the_store(store):
-    path = voice_store.voice_path("pt_BR-faber-medium")
-
-    assert path.name == "pt_BR-faber-medium.onnx"
-    assert str(path).startswith(str(store))
-
-
-def test_a_voice_needs_both_files_to_count_as_installed(store):
-    target = store / "v"
-    target.mkdir(parents=True)
-    (target / "v.onnx").write_bytes(b"model")
-
-    # A model without its config would be listed as available and then fail at
-    # synthesis time.
-    assert voice_store.is_installed("v") is False
-    assert voice_store.installed_voices() == []
-
-    (target / "v.onnx.json").write_text("{}")
-    assert voice_store.is_installed("v") is True
-    assert voice_store.installed_voices() == ["v"]
-
-
-def _serve(monkeypatch, payloads):
-    """Serve `payloads` (url suffix -> bytes) to urllib without a network."""
-    class _Response(io.BytesIO):
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-
-    def fake_urlopen(request, timeout=None):
-        url = request.full_url if hasattr(request, "full_url") else str(request)
-        for suffix, body in payloads.items():
-            if url.endswith(suffix):
-                return _Response(body)
-        raise AssertionError(f"unexpected url {url}")
-
-    monkeypatch.setattr(voice_store.urllib.request, "urlopen", fake_urlopen)
-
 
 def _catalog_for(key, model_bytes, config_bytes):
     return {
@@ -319,91 +266,3 @@ def _catalog_for(key, model_bytes, config_bytes):
     }
 
 
-def test_a_download_installs_both_files_and_ignores_the_model_card(store, monkeypatch):
-    key = "pt_BR-faber-medium"
-    model, config = b"onnx-model-bytes", b'{"phoneme_id_map": {}}'
-    catalog = _catalog_for(key, model, config)
-    _serve(monkeypatch, {
-        "voices.json": json.dumps(catalog).encode(),
-        f"{key}.onnx": model,
-        f"{key}.onnx.json": config,
-    })
-
-    summary = voice_store.download_voice(key)
-
-    assert summary["language_code"] == "pt_BR"
-    # The MODEL_CARD is listed upstream but is not part of the voice.
-    assert sorted(p.name for p in (store / key).iterdir()) == [
-        f"{key}.onnx", f"{key}.onnx.json"
-    ]
-    assert voice_store.is_installed(key)
-
-
-def test_a_corrupt_download_is_discarded_not_installed(store, monkeypatch):
-    # A truncated 63 MB model otherwise surfaces much later as an opaque ONNX
-    # parse error, which reads like a bug in the feature.
-    key = "pt_BR-faber-medium"
-    model, config = b"onnx-model-bytes", b"{}"
-    catalog = _catalog_for(key, model, config)
-    _serve(monkeypatch, {
-        "voices.json": json.dumps(catalog).encode(),
-        f"{key}.onnx": b"corrupted payload",
-        f"{key}.onnx.json": config,
-    })
-
-    with pytest.raises(VoiceStoreError) as exc:
-        voice_store.download_voice(key)
-
-    assert exc.value.kind == "corrupt"
-    assert not voice_store.is_installed(key)
-    assert voice_store.download_progress()[key]["state"] == "error"
-
-
-def test_an_unknown_voice_is_reported_before_anything_is_written(store, monkeypatch):
-    _serve(monkeypatch, {"voices.json": json.dumps({}).encode()})
-
-    with pytest.raises(VoiceStoreError) as exc:
-        voice_store.download_voice("pt_BR-nobody-medium")
-
-    assert exc.value.kind == "not_found"
-
-
-def test_the_catalog_falls_back_to_its_cache_when_offline(store, monkeypatch):
-    key = "pt_BR-faber-medium"
-    catalog = _catalog_for(key, b"m", b"c")
-    _serve(monkeypatch, {"voices.json": json.dumps(catalog).encode()})
-    assert voice_store.load_catalog(refresh=True)
-
-    def offline(request, timeout=None):
-        raise OSError("network is unreachable")
-
-    monkeypatch.setattr(voice_store.urllib.request, "urlopen", offline)
-
-    # Being offline must not empty the list: the local engine's whole point is
-    # that it keeps working without a network.
-    assert key in voice_store.load_catalog(refresh=True)
-
-
-def test_removing_a_voice_deletes_it_and_frees_the_session(store, monkeypatch):
-    target = store / "v"
-    target.mkdir(parents=True)
-    (target / "v.onnx").write_bytes(b"model")
-    (target / "v.onnx.json").write_text("{}")
-
-    cleared = []
-    import agenticblocks.blocks.speech as speech_pkg
-    monkeypatch.setattr(speech_pkg, "clear_cache", lambda: cleared.append(True))
-
-    voice_store.remove_voice("v")
-
-    assert not target.exists()
-    # A cached session keeps the file open on Windows and would keep serving a
-    # voice the user just deleted everywhere else.
-    assert cleared == [True]
-
-
-def test_removing_a_voice_that_is_not_there_says_so(store):
-    with pytest.raises(VoiceStoreError) as exc:
-        voice_store.remove_voice("absent")
-
-    assert exc.value.kind == "not_found"

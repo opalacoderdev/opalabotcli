@@ -30,9 +30,8 @@ the wording that gives the draft away.
 You need three things. Take whatever the orchestrator's context already gives
 you and do not re-ask for it.
 
-1. **The text.** In order of preference: an explicit file path in the context; the
-   editor's current selection or focused file (`get_editor_state`); text pasted
-   into the context itself. If several files could be meant, do not guess.
+1. **The text.** In order of preference: an explicit file path in the context;
+   text pasted into the context itself. If several files could be meant, do not guess.
 2. **The scope.** Whole file, one section, or the selection only.
 3. **The intensity.** `light` (swap tic phrasing, keep every sentence boundary),
    `standard` (default: rephrase sentence by sentence, keep paragraph
@@ -185,8 +184,6 @@ an improvement the `diff` output does not show.
 
 ## Tools
 
-- `get_editor_state` — the open file and the user's selection, when the request
-  says "this" instead of a path.
 - `read_content_pos` / `search_code` — locate and read the target range. On a
   large document never `read_file` the whole thing just to find a section.
 - `replace_content_range` / `write_content_pos` / `write_file` — apply the edit.

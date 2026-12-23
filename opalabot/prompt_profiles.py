@@ -7,8 +7,8 @@ choices, both made per model in the catalog:
   say what it can do. With none selected the main agent holds no tools and its
   request is a plain chat, as in ``ollama run``. Each selected group grants its
   tools and the prompt text that describes them, and nothing else. A new model
-  starts with ``DEFAULT_FEATURES``: talk, search the web, run commands, compile
-  LaTeX and ask the user.
+  starts with ``DEFAULT_FEATURES``: talk, search the web, run commands and ask
+  the user.
 * **The profile** (``PROFILE_NAMES``; the catalog's ``prompt_profile`` field)
   says how much it is told. ``detailed`` renders, for each selected group, the
   full guidance of the chat-orchestrator's ``SKILL.md`` (its sections are
@@ -181,7 +181,6 @@ _FULL_WORKER_TOOL_GUIDANCE = {
     "read_file": "Reads the complete contents of a file, including the text of PDF/DOCX/PPTX/XLSX documents. Use it only for small files or when full-file context is truly needed.",
     "read_content_pos": "Reads a specific snippet of a file by providing start and end line numbers. Use it for targeted reading of large files.",
     "diff_files": "Compares two files, or two line ranges, and returns the changes with the original line numbers of both sides. Use it to verify an edit or compare two versions instead of reading both in full.",
-    "get_editor_state": "Reports the user's open editor tabs, focused file, and current text selection. Use it when the task refers to the open file or the selection instead of a named path.",
     "write_file": "Creates or overwrites a file in your scratch area (.opalabot/ inside the project). NEVER use run_command with echo/cat to write files.",
     "edit_file": "Replaces an exact, unique passage of an existing file, found by its text rather than by line numbers. Use it for most changes to existing files: copy the passage exactly as read, with enough surrounding lines to be unique.",
     "write_content_pos": "Inserts content before a specific 1-indexed line in an existing file.",
@@ -189,7 +188,6 @@ _FULL_WORKER_TOOL_GUIDANCE = {
     "create_docx_file": "Creates a Word .docx file from Markdown-like text. Use it instead of writing raw binary DOCX content.",
     "create_pptx_file": "Creates a PowerPoint .pptx file from a JSON slide outline. Use it instead of writing raw binary PPTX content.",
     "convert_office_document": "Converts an office document to another office format or to PDF with the user's LibreOffice.",
-    "compile_latex": "Compiles a .tex document with Tectonic, the IDE's LaTeX engine, and reports errors and warnings with file:line locations. Use it to verify LaTeX you wrote or changed; never look for pdflatex, xelatex or latexmk in the shell.",
     "run_command": "Executes terminal commands (e.g., running tests, build scripts, or exploring the OS). Use it to interact with the environment and validate code.",
     "run_python_script": "Runs a Python script with the interpreter this environment actually uses, instead of guessing between python and python3. Use it for a skill's own processor script.",
     "search_conversation_history": "Searches past interactions. Use it to recall previous decisions, context, or code snippets from the chat history.",
@@ -407,16 +405,10 @@ PROMPT_FEATURES: tuple[PromptFeature, ...] = (
         tokens=1100, detailed_tokens=1300,
     ),
     PromptFeature(
-        "latex", ("compile_latex", "export_tex_to_docx"),
-        "- Compile LaTeX with `compile_latex` (the IDE's engine), never by looking for pdflatex "
-        "in the shell; compile before reporting LaTeX work as done.",
-        tokens=400, detailed_tokens=400,
-    ),
-    PromptFeature(
-        "documents", ("create_docx_file", "create_pptx_file", "convert_office_document"),
+        "documents", ("create_docx_file", "create_pptx_file", "convert_office_document", "export_tex_to_docx"),
         "- Word and PowerPoint files come from `create_docx_file` and `create_pptx_file`, never "
         "from raw binary writes.",
-        tokens=500, detailed_tokens=450,
+        tokens=600, detailed_tokens=550,
     ),
     PromptFeature("images", ("analyze_image", "generate_image"), tokens=350, detailed_tokens=350),
     PromptFeature(
@@ -424,12 +416,6 @@ PROMPT_FEATURES: tuple[PromptFeature, ...] = (
         tokens=900, detailed_tokens=2850,
     ),
     PromptFeature("agents", ("run_agent", "wait_agents", "start_team"), tokens=1600, detailed_tokens=1600),
-    PromptFeature(
-        "ide",
-        ("get_editor_state", "open_file", "close_file", "reveal_in_pdf", "set_layout",
-         "get_problems", "read_terminal"),
-        tokens=2150, detailed_tokens=2200,
-    ),
     PromptFeature(
         "monitors", ("register_monitor", "list_monitors", "cancel_monitor", "pause_monitor"),
         tokens=2200, detailed_tokens=2200,
@@ -457,8 +443,8 @@ FEATURE_IDS: tuple[str, ...] = tuple(feature.id for feature in PROMPT_FEATURES)
 _FEATURES_BY_ID = {feature.id: feature for feature in PROMPT_FEATURES}
 
 #: The features a model starts with: talk, search the web, run commands,
-#: compile LaTeX and ask the user. The user adds the rest per model.
-DEFAULT_FEATURES: tuple[str, ...] = ("web", "commands", "latex", "ask")
+#: ask the user. The user adds the rest per model.
+DEFAULT_FEATURES: tuple[str, ...] = ("web", "commands", "ask")
 
 #: Estimated tokens of the request with no feature selected: the date, the body
 #: and the project block, sent without tools or framework rules. The detailed
@@ -512,12 +498,10 @@ FEATURE_OFFERS: dict[str, str] = {
     "read": "read and search the project's files and git history",
     "write": "create and edit files",
     "commands": "run shell commands and scripts",
-    "latex": "compile LaTeX and export it to Word",
-    "documents": "create Word and PowerPoint files",
+    "documents": "create Word and PowerPoint files and export LaTeX to Word",
     "images": "look at images and generate new ones",
     "skills": "load skills and hand work to helpers through them",
     "agents": "run helper agents and agent teams",
-    "ide": "operate the IDE: open files, set the layout, read problems and the terminal",
     "monitors": "watch something in the background and notify the user",
     "connectors": "use the tools of the MCP connectors the user connected",
     "connector_setup": "register, connect, edit and remove MCP connectors",
@@ -719,8 +703,7 @@ def migrate_profile(profile, features) -> tuple[str, list[str]]:
     ``full`` and ``light`` held every tool: they become ``detailed`` and
     ``concise`` with every feature. ``tiny`` becomes ``concise`` with the
     features holding its tools. ``alacarte`` becomes ``concise`` with the same
-    selection; its ``documents`` group carried the LaTeX tools, which are now
-    the ``latex`` group, so a selection with ``documents`` gains ``latex``.
+    selection.
 
     Otherwise *features* is kept as selected, and ``None`` (an entry that never
     chose any) is the default selection.
@@ -733,10 +716,7 @@ def migrate_profile(profile, features) -> tuple[str, list[str]]:
     if value == "tiny":
         return CONCISE_PROFILE, normalize_features(_TINY_FEATURES)
     if value == "alacarte":
-        selected = normalize_features(features)
-        if "documents" in selected:
-            selected = normalize_features([*selected, "latex"])
-        return CONCISE_PROFILE, selected
+        return CONCISE_PROFILE, normalize_features(features)
     if features is None:
         return normalize_profile(value), list(DEFAULT_FEATURES)
     return normalize_profile(value), normalize_features(features)

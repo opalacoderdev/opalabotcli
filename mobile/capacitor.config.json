@@ -1,8 +1,0 @@
-{
-  "appId": "com.opalacoder.opalabot",
-  "appName": "OpalaBot",
-  "webDir": "dist",
-  "android": {
-    "allowMixedContent": false
-  }
-}

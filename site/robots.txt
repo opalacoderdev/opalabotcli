@@ -1,4 +1,0 @@
-User-agent: *
-Allow: /
-
-Sitemap: https://opalacoderdev.github.io/opalabot/sitemap.xml

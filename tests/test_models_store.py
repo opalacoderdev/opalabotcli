@@ -251,7 +251,7 @@ def test_a_new_model_gets_the_detailed_profile_and_the_default_features(tmp_path
     loaded = models_store.load_models()
 
     assert loaded[0]["prompt_profile"] == "detailed"
-    assert loaded[0]["prompt_features"] == ["web", "commands", "latex", "ask"]
+    assert loaded[0]["prompt_features"] == ["web", "commands", "ask"]
 
 
 def test_prompt_profile_round_trips_through_save_and_load(tmp_path, monkeypatch):
@@ -322,7 +322,7 @@ def test_config_model_prompt_profile_reads_catalog_flag(tmp_path, monkeypatch):
     assert config_mod.model_prompt_profile("ollama/full-model") == "detailed"
     assert config_mod.model_prompt_profile("ollama/unregistered-model") == "detailed"
     assert config_mod.model_prompt_features("ollama/light-model") == ["web"]
-    assert config_mod.model_prompt_features("ollama/full-model") == ["web", "commands", "latex", "ask"]
+    assert config_mod.model_prompt_features("ollama/full-model") == ["web", "commands", "ask"]
     # A model the catalog does not know keeps every tool, as before features.
     from opalabot.prompt_profiles import FEATURE_IDS
     assert config_mod.model_prompt_features("ollama/unregistered-model") == list(FEATURE_IDS)
@@ -993,7 +993,7 @@ def test_a_cached_entry_cannot_be_mutated_by_a_caller(tmp_path, monkeypatch):
     ("full", [], "detailed", "ALL"),
     ("light", [], "concise", "ALL"),
     ("tiny", [], "concise", ["web", "memory", "read", "write", "commands", "ask"]),
-    ("alacarte", ["web", "documents"], "concise", ["web", "latex", "documents"]),
+    ("alacarte", ["web", "documents"], "concise", ["web", "documents"]),
     ("alacarte", ["web", "memory"], "concise", ["web", "memory"]),
     ("alacarte", [], "concise", []),
 ])
@@ -1001,7 +1001,7 @@ def test_a_legacy_catalog_row_is_migrated_once_keeping_its_tools(
         tmp_path, monkeypatch, legacy, features, expected_profile, expected_features):
     """A catalog written before features applied to every profile keeps the
     tools each model held: full/light held every tool, tiny its small set, and
-    alacarte's documents group carried the LaTeX tools now in latex."""
+    alacarte keeps its selection."""
     import json
     import sqlite3
 

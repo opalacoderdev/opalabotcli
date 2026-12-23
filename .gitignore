@@ -162,5 +162,3 @@ venv.bak/
 /*.snap
 .opalabot/
 
-# --- OAuth client injected at build time (see scripts/embed_google_client.py) ---
-/opalabot/cloud/providers/bundled_google_client.json

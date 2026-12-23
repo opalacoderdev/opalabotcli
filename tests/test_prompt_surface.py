@@ -20,11 +20,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from opalabot import agent_stdin
 from opalabot.cli_commands import _registry
 from opalabot.prompt_surface import (
-    GUI_ONLY_TOOLS,
     body_for_surface,
     cli_only_command_names,
     strip_items,
-    tools_for_surface,
 )
 
 SKILL_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -102,54 +100,7 @@ def test_the_editor_tool_is_absent_from_the_terminal_prompt(variant, terminal):
     assert "get_editor_state" not in body_for_surface(_body(variant))
 
 
-@pytest.mark.parametrize("variant", VARIANTS)
-def test_the_desktop_prompt_keeps_the_editor_tool(variant):
-    assert "get_editor_state" in body_for_surface(_body(variant))
-
-
-def test_the_terminal_agent_is_not_given_the_editor_tool(terminal):
-    class _Tool:
-        def __init__(self, name):
-            self.name = name
-
-    tools = [_Tool("read_file"), _Tool("get_editor_state"), _Tool("search_code")]
-    kept = [t.name for t in tools_for_surface(tools)]
-    assert kept == ["read_file", "search_code"]
-
-    agent_stdin.set_reply_surface(None)
-    assert len(tools_for_surface(tools)) == 3
-
-
-def test_the_orchestrator_built_for_a_terminal_has_no_editor_tool(tmp_path, terminal):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
-    from opalabot.project import ProjectStore
-
-    store = ProjectStore(db_path=str(tmp_path / "s.db"))
-    project = store.create(name="p", mode="auto", model="ollama/test",
-                           project_name="P", project_path=str(tmp_path))
-
-    agent = build_chat_orchestrator(project, store)
-    assert "get_editor_state" not in {str(getattr(t, "name", "")) for t in agent.tools}
-
-    agent_stdin.set_reply_surface(None)
-    desktop = build_chat_orchestrator(project, store)
-    assert "get_editor_state" in {str(getattr(t, "name", "")) for t in desktop.tools}
-
-
 # ── The filter itself ────────────────────────────────────────────────────────
-
-
-@pytest.mark.parametrize("variant", VARIANTS)
-def test_no_editor_tool_reaches_the_terminal_prompt(variant, terminal):
-    body = body_for_surface(_body(variant))
-    for name in GUI_ONLY_TOOLS:
-        assert name not in body, name
-
-
-@pytest.mark.parametrize("variant", VARIANTS)
-def test_the_desktop_prompt_offers_the_ide_control_tools(variant):
-    body = body_for_surface(_body(variant))
-    assert "`open_file`" in body and "`close_file`" in body
 
 
 def test_a_routing_row_whose_route_is_removed_goes():
@@ -169,12 +120,6 @@ def test_a_fenced_example_is_left_alone():
     assert "switch chat" not in filtered
 
 
-def test_an_entry_inside_a_surviving_bullet_is_still_removed():
-    body = "* Your tools: `read_file`, `get_editor_state`, `search_code`.\n"
-    filtered = strip_items(body, GUI_ONLY_TOOLS)
-    assert filtered.strip() == "* Your tools: `read_file`, `search_code`."
-
-
 def test_a_comma_inside_brackets_does_not_split_an_entry():
     body = "`/models` (list, show, add), `/chat` (list, new), `/mode`\n"
     assert strip_items(body, {"/chat"}).strip() == "`/models` (list, show, add), `/mode`"
@@ -191,26 +136,3 @@ def background():
     agent_stdin.set_reply_surface(None)
 
 
-def test_the_orchestrator_built_for_a_background_turn_has_no_window(tmp_path, background):
-    from opalabot.memgpt_runtime import build_chat_orchestrator
-    from opalabot.project import ProjectStore
-
-    store = ProjectStore(db_path=str(tmp_path / "s.db"))
-    project = store.create(name="p", mode="auto", model="ollama/test",
-                           project_name="P", project_path=str(tmp_path))
-
-    agent = build_chat_orchestrator(project, store)
-    names = {str(getattr(t, "name", "")) for t in agent.tools}
-    assert not (names & GUI_ONLY_TOOLS)
-    assert "register_monitor" in names
-    assert "Where this turn runs: in the background" in agent.system_prompt
-    assert "The IDE you work in" not in agent.system_prompt
-    assert "plain-text terminal" not in agent.system_prompt
-
-
-@pytest.mark.parametrize("variant", VARIANTS)
-def test_a_background_prompt_offers_neither_window_tools_nor_terminal_commands(variant, background):
-    body = body_for_surface(_body(variant))
-    named = set(NAMES.findall(body))
-    assert not (named & GUI_ONLY_TOOLS)
-    assert not (named & cli_only_command_names())

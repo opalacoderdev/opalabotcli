@@ -200,26 +200,6 @@ def test_a_background_command_runs_as_a_process_of_the_terminal_session(tmp_path
         cli_render.stop_background_commands()
 
 
-def test_the_gui_path_is_used_when_no_runner_is_installed(tmp_path, monkeypatch):
-    from opalabot import tools
-
-    monkeypatch.setattr(agent_stdin, "_background_command_runner", None)
-    monkeypatch.setattr(tools, "get_project_path", lambda: str(tmp_path))
-    sent = []
-
-    def fake_connection():
-        sent.append("http")
-        raise ConnectionRefusedError("no server")
-
-    monkeypatch.setattr("opalabot.local_auth.local_api_connection", fake_connection)
-    fn = getattr(tools.run_background_command, "_func", tools.run_background_command)
-    result = asyncio.run(fn("npm run dev"))
-
-    assert sent == ["http"]
-    assert result.startswith("FAILED to send command to background terminal")
-    assert not (tmp_path / ".opalabot" / "background").exists()
-
-
 def test_installing_the_terminal_sets_and_clears_both_front_end_hooks():
     cli_render.install()
     try:

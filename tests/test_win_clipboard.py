@@ -7,7 +7,7 @@ import sys
 import pytest
 from PIL import Image
 
-from opalabot import ide_server, win_clipboard
+from opalabot import win_clipboard
 
 
 def test_line_ends_are_converted_both_ways_like_qt_did():
@@ -32,30 +32,6 @@ def test_a_locked_clipboard_is_no_image():
         raise OSError("clipboard busy")
 
     assert win_clipboard.read_image_png_b64(grab=grab) == ""
-
-
-def test_the_endpoints_use_win32_on_windows(monkeypatch):
-    monkeypatch.setattr(sys, "platform", "win32")
-    written = []
-    monkeypatch.setattr(win_clipboard, "read_text", lambda: "from win32")
-    monkeypatch.setattr(win_clipboard, "write_text", written.append)
-    monkeypatch.setattr(win_clipboard, "read_image_png_b64", lambda: "cG5n")
-    monkeypatch.setattr(ide_server, "_qt_invoke", lambda fn: pytest.fail("Qt must not be used on Windows"))
-
-    assert ide_server._read_clipboard() == "from win32"
-    assert ide_server._write_clipboard("hello") == (True, "")
-    assert written == ["hello"]
-    assert ide_server._read_clipboard_image() == "cG5n"
-
-
-def test_a_write_failure_is_reported_not_raised(monkeypatch):
-    monkeypatch.setattr(sys, "platform", "win32")
-
-    def fail(_text):
-        raise win_clipboard.ClipboardError("the clipboard is held by another program")
-
-    monkeypatch.setattr(win_clipboard, "write_text", fail)
-    assert ide_server._write_clipboard("x") == (False, "the clipboard is held by another program")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the Win32 clipboard exists only on Windows")

@@ -1,0 +1,293 @@
+# GUI ↔ CLI contract (`opalatex_gui` ↔ agent CLIs)
+
+Status: **draft, nothing implemented** (2026-12-23). Experiment, no commitment:
+the existing OpalaTex and OpalaBot repositories are not changed by it.
+
+## 1. Goal and roles
+
+Two new products replace, as an experiment, the single desktop + CLI product:
+
+| Repository | Role |
+|---|---|
+| `opalabotcli` (this repository, cloned from OpalaBot 0.3.0) | The agent, as a terminal CLI in the style of Claude Code, with easy setup of connections and models (OpenRouter, OpenCode Go, other providers). An evolution of OpalaBot's CLI, not a copy: everything that exists only to drive the desktop window is removed. |
+| `opalatex_gui` (later) | The productivity interface: editor, LaTeX (Tectonic, SyncTeX, WYSIWYG), PDF, previews, Git, terminal. It has **no built-in agent**: it talks to agent CLIs only through the channels below. Supported CLIs: Claude Code, Antigravity CLI and `opalabotcli`, the last one enabled by default. |
+
+Decisions taken (user, 2026-12-23):
+
+- The GUI talks to agents **only by CLI and MCP**. A headless mode (chat panel) and the terminal coexist.
+- The headless protocol is the most robust one the CLIs support in general: **ACP** (Agent Client Protocol).
+- The system prompt belongs to the CLI; the GUI contributes through standard channels (§6).
+- **Translation and pronunciation are implemented in the GUI by direct access to the appropriate tools** (an LLM for translation, a speech engine for pronunciation), not through a CLI (§8).
+- The GUI does not use the CLI's catalog for anything else; it may import a connection from it read-only.
+- `opalabotcli` uses its own identifiers during the experiment (§9).
+
+## 2. Channels
+
+| Channel | Direction | Used for | Who speaks it |
+|---|---|---|---|
+| **ACP over stdio** | GUI → CLI (GUI is the ACP client) | The chat panel; the one-turn actions *Look up* and the inline editor | `opalabotcli` (native), Antigravity (`agy acp`, native), Claude Code (adapter) |
+| **Terminal** | user ↔ CLI | The CLI's own interactive mode, in a terminal tab | every CLI |
+| **Window MCP server** | CLI → GUI | The agent drives the window (open files, reveal in PDF, compile, read Problems…) | every CLI that is an MCP client |
+| **Hooks** | CLI → GUI | Checkpoints around turns of a **terminal** session | Claude Code, Antigravity, `opalabotcli` (to be added, §10) |
+| **Plugin / skill** | GUI → CLI | The GUI's knowledge (LaTeX, the window) offered to the agent | Claude Code, Antigravity, `opalabotcli` (Claude-format skills) |
+
+The MCP server, discovery file, token, approval of unsafe calls and hooks are the
+mechanism OpalaBot already has for external agents (PROJECT_DESIGN §2.34,
+`docs/specs/external_agents.md`); this contract reuses it and adds ACP.
+
+## 3. ACP profile
+
+Baseline: **ACP v1** (stable). v2 is in preview (announced 2026-11-20) and is not
+targeted until frozen. Transport: JSON-RPC 2.0 over the CLI's stdin/stdout, one
+message per line; stderr is free for logs. Python side: the official SDK
+`agent-client-protocol` (PyPI; `agentclientprotocol/python-sdk`).
+
+### 3.1 Initialization
+
+The GUI sends `initialize` with `protocolVersion: 1`, `clientInfo`, and
+`clientCapabilities`:
+
+| Capability | Value | Why |
+|---|---|---|
+| `fs.readTextFile` | `true` | The agent reads the editor's **unsaved** buffer instead of the stale file on disk. |
+| `fs.writeTextFile` | `true` | Writes go through the editor, so open tabs follow them. |
+| `terminal` | `false` at first | The CLI runs its own commands; showing them in the GUI's terminal is a later step. |
+
+From `agentCapabilities` the GUI reads `loadSession`, `promptCapabilities`
+(`image`, `audio`, `embeddedContext`) and `mcpCapabilities`. A capability the
+GUI needs and the agent lacks is reported to the user; nothing is silently
+dropped (§5).
+
+### 3.2 Sessions
+
+- `session/new { cwd: <project root>, mcpServers: [<window server>] }`. **The
+  window MCP server is handed to the agent per session**, as a stdio entry
+  (`command: <absolute path of the GUI's mcp command>`, `args: ["mcp",
+  "--project", <root>]`). An ACP session therefore needs neither a plugin nor a
+  configuration file to reach the window.
+- The `systemPrompt` parameter of `session/new` is **not** used by the GUI, even
+  when the agent offers it (`sessionCapabilities.systemPrompt`) (§6).
+- Reopening a chat: `session/load` when `loadSession` is offered (history is
+  replayed as `session/update`), `session/resume` when offered (no replay).
+  Otherwise the chat is shown read-only from the GUI's own transcript and a new
+  message starts a new session; the GUI says so.
+
+### 3.3 A turn
+
+- `session/prompt { sessionId, prompt: ContentBlock[] }`; the response's
+  `stopReason` (`end_turn`, `max_tokens`, `max_turn_requests`, `refusal`,
+  `cancelled`) is shown; anything but `end_turn` is visible to the user.
+- *Stop* sends the `session/cancel` notification; pending permission requests
+  are answered `cancelled`.
+- Rendered `session/update` variants: `agent_message_chunk`,
+  `agent_thought_chunk` (the Thinking panel), `user_message_chunk` (replay),
+  `tool_call` / `tool_call_update` (title, `kind`, `status`, `diff` content,
+  `locations` → clickable file:line), `plan`, `available_commands_update` (the
+  composer's slash commands), `config_option_update`, `usage_update`. Unknown
+  variants are ignored and logged.
+- **Checkpoints of an ACP turn are taken by the GUI itself**: it knows the turn's
+  boundaries (the `session/prompt` request and its response), so no hook is
+  needed. Same `AsyncAgentTurnCheckpoint` labelled with the agent as for
+  terminal sessions.
+
+### 3.4 Permissions
+
+`session/request_permission` opens the existing approval modal with the
+tool call and the agent's `options` (`allow_once`, `allow_always`,
+`reject_once`, `reject_always`). The answer is `{outcome: "selected",
+optionId}`; closing the modal or timing out is `reject_once`, never an
+implicit allow. Remembered decisions belong to the agent.
+
+### 3.5 Model, mode and prompt profile
+
+No `session/set_model` exists. The model and the prompt profile are **session
+config options** (`session/set_config_option`, categories `model` and
+`model_config`), shown in the chat toolbar when the agent publishes them.
+`opalabotcli` publishes: model, worker model, prompt profile
+(`detailed`/`concise`), reasoning effort, permission mode (`auto`/`edit`/`plan`).
+Modes (`session/set_mode`) are read only for agents without config options.
+
+### 3.6 Extensions
+
+Custom data uses `_meta` keys and custom methods use `_`-prefixed names under
+`com.opalacoder/…`. None is required by this contract; an agent that ignores
+them works fully.
+
+### 3.7 Per CLI
+
+| CLI | How ACP is reached | To verify |
+|---|---|---|
+| `opalabotcli` | `opalabotcli acp` (native, new) | — (built here) |
+| Antigravity CLI | `agy acp` (listed by the official headless docs) | version on the user's Windows machine; permission requests in-session; image prompts; `session/load` |
+| Claude Code | the `claude-agent-acp` adapter (agentclientprotocol organization) | how it is installed and updated; subscription sign-in through it; image prompts |
+
+## 4. Terminal sessions
+
+Unchanged from OpalaBot §2.34: the agent button opens the CLI in a `main-N`
+terminal tab; the window MCP server and the checkpoint hooks come from the
+GUI's plugin (Claude Code, Antigravity) or, for `opalabotcli`, from its own
+plugin directory (§10). An ACP session and a terminal session are separate
+sessions; continuing one in the other is not promised.
+
+## 5. Attachments
+
+The GUI's composer accepts images and files. Rule: an attachment either reaches
+the agent in a form it declared it accepts, or the user is told it was not
+sent. It is never dropped or converted silently.
+
+| Case | Delivery |
+|---|---|
+| ACP, image, `promptCapabilities.image` | `image` block (base64, `mimeType`) |
+| ACP, image, no image capability | saved under `.opalatex/attachments/<sha256>.<ext>`, sent as `resource_link`; the user is told the agent may not see images |
+| ACP, text document, `embeddedContext` | `resource` block with the text |
+| ACP, any other file | saved as above, sent as `resource_link` |
+| Terminal | saved as above; the GUI types the path into the CLI's input line in that CLI's syntax (Claude Code: `@path`) |
+| Fallback for both | the window MCP tool `get_attachment(id)` returning MCP image or text content, announced in the message |
+
+Each CLI gets an adapter that states which rows apply; the table is checked per
+CLI before it is enabled.
+
+## 6. System prompt and prompt profiles
+
+The system prompt is the CLI's. The GUI never writes it.
+
+| Layer | Owner | Where |
+|---|---|---|
+| Identity, base rules, tool contracts | CLI | `opalabotcli`'s system prompt |
+| Prompt profile (`detailed`/`concise`) and features, per model | CLI | the catalog, as today (`prompt_profiles.py`) |
+| Project and user instructions | user | `AGENTS.md` / `CLAUDE.md` / `GEMINI.md`, the user's own instructions |
+| Knowledge of the window and of LaTeX | GUI | the window MCP server's `instructions` (a few lines), its tool descriptions, and a **LaTeX skill** shipped by the GUI's plugin, loaded on demand |
+
+Consequences for `opalabotcli`:
+
+- The chat-orchestrator `SKILL.md` sections about window tools (`open_file`,
+  `close_file`, `reveal_in_pdf`, `set_layout`, `get_editor_state`, Problems, the
+  main terminal; `prompt_surface.py`) are removed. Their content moves to the
+  GUI's MCP `instructions` and LaTeX skill.
+- MCP server `instructions` are read from the `initialize` result and placed in
+  the prompt, as Claude Code does. **Not done today** (`agenticblocks/tools/mcp_client.py`
+  ignores them).
+- Tools of MCP servers count as dynamic features (`feature_tool_names(...,
+  dynamic_tool_names)`), so the `concise` profile stays cheap: the long
+  guidance lives in the skill, not in the prompt.
+
+## 7. Window MCP server
+
+Catalog: what OpalaBot exposes today (`external_agent_tools.exposed_tools`): the
+IDE control tools (`open_file`, `close_file`, `reveal_in_pdf`, `set_layout`,
+`get_problems`, `read_terminal`, …), `get_window_state` and `compile_latex`,
+plus `get_attachment` (§5). Safe tools run at once; the others are approved in
+the window. Discovery file and per-process token as in §2.34. `instructions`
+(new): a short text naming the window and pointing to the LaTeX skill.
+
+## 8. Features the GUI runs itself
+
+| Feature | Implementation | CLI involved |
+|---|---|---|
+| Translate | direct call to the translation model through agenticblocks' `LLMAgentBlock`, plain-text answer (as `translation.py` today) | no |
+| Pronounce | agenticblocks' `SpeechSynthesisBlock`: local Piper voices (ONNX) or an OpenAI-speech-compatible service | no |
+| Dictation | agenticblocks' transcription block (local Whisper) | no |
+| Look up an excerpt, inline editor | a one-turn ACP session on the chosen CLI | yes |
+
+The GUI therefore carries a reduced agenticblocks (LLM, speech and transcription
+blocks, MCP server bridge) and every LLM call goes through it. It keeps a small
+configuration of its own: one translation model and one speech engine, with
+their keys. It may offer to **import** a connection from `opalabotcli`'s catalog
+(read-only). With no translation model configured, *Translate* fails and says
+where to configure one; it never falls back to another model.
+
+## 9. `opalabotcli` identity and data
+
+- Command and package `opalabotcli`; home `~/.opalabotcli`; project folder
+  `.opalabotcli/`; environment prefix `OPALABOTCLI_`. Nothing collides with an
+  installed OpalaBot (command, snap name, Windows AppId, Android id).
+- `opalabotcli import`: copies the catalog, connections and keys from
+  `~/.opalabot`, read-only on the source. Writing a shared home is refused: the
+  catalog format will evolve here and must not break OpalaBot desktop.
+- `opalabotcli --version --json`: version and the contract version it
+  implements; the GUI checks it at start.
+- The identifiers of OpalaBot can be taken over later, if the experiment is
+  adopted.
+
+## 10. What `opalabotcli` must add or remove (gaps found in OpalaBot 0.3.0)
+
+Add:
+
+- `opalabotcli acp`: the ACP agent side (§3), on the same turn engine as the REPL
+  (`agent_stdin.handle_run`), mapping its event stream to `session/update` and
+  its approval requests to `session/request_permission`.
+- Reading MCP server `instructions` (§6).
+- Turn hooks in Claude Code's format (`UserPromptSubmit`, `Stop`,
+  `SessionEnd`, exec form), so terminal sessions get the GUI's checkpoints.
+  Today `hooks.py` knows only `PreCompact` and `PostCompact`.
+- Plugin directory support (hooks + MCP servers + skills) in the same layout as
+  Claude Code's, so the GUI installs one plugin for both.
+- Images and files in the interactive mode (`@path`, pasting an image).
+- Connection and model setup: a `/connect` wizard listing providers (OpenRouter
+  OAuth, OpenCode Go and the others `provider_models.py` can list), building on
+  `quickstart.py` and `cli_catalog.py`.
+
+Remove: `ide_server.py`, `gui_src/`, the window tools and their prompt text,
+`ide_control.py`, `external_access.py` and the window MCP server
+(`external_mcp.py`, `external_agent_tools.py`, `external_turns.py`,
+`agent_clis.py`: they move to the GUI), terminal manager, WebView/Qt shells,
+splash, LaTeX compiler and SyncTeX (they move to the GUI), translation and
+speech (GUI, §8). Decide case by case: monitors, cloud mirror, mobile app,
+Asset Store.
+
+## 11. Distribution
+
+The GUI does not bundle `opalabotcli`. At first run (or when the contract version
+does not match) it offers to install or update it into its managed tools folder,
+with a pinned compatible version and a checksum, like Tectonic and pandoc
+(`external_tools.py`). `opalabotcli` stays installable on its own. **Snap**: the
+strict confinement hides host-installed CLIs (§2.34 *Open items*), so a snap of
+the GUI must bundle `opalabotcli` or recommend the `.deb`.
+
+## 12. Open items
+
+- Verify §3.7 for Antigravity (on Windows) and Claude Code's adapter.
+- Whether Claude Code and `agy` pass MCP image results to the model (fallback of §5).
+- Whether `agy` reads MCP server `instructions`.
+- One-turn ACP sessions leave saved sessions behind in CLIs that persist them;
+  use `session/close`/`session/delete` where offered, and document the rest.
+- Monitors stay in `opalabotcli`. Decided 2026-12-23: the cloud mirror and the
+  mobile app are removed; the Asset Store (skills and MCP plugins) stays in
+  `opalabotcli`.
+
+## 13. Local model at first run
+
+Decided 2026-12-23. To be done after the identity rename and `opalabotcli acp`.
+
+- **Choice, not a fixed model.** The first-run quick start keeps its options
+  (local, OpenRouter, OpenCode Go, manual, skip). "Local" opens a short list of
+  models, with the one that fits the machine preselected from RAM, GPU and free
+  disk, and always a "do not install" entry. Each entry shows the download
+  size, the licence and the inputs it takes (text, images). A model that does
+  not fit is marked, not hidden. Nothing is downloaded without an explicit yes;
+  free space is checked first, and downloads resume.
+- **Open licences only among the recommended.** The recommended entries are
+  Apache-2.0 or MIT. A model under a restricted licence (for example LFM Open
+  License v1.0, with its revenue cap) is not a default, and if listed at all,
+  its restriction is stated before the download. The current default,
+  `lfm2.5-thinking`, is replaced.
+- **The list is data, gated by the benchmark.** The candidates live in a
+  versioned data file: Hugging Face repository, quantisation, checksum, minimum
+  RAM, licence, and the `scripts/agent_bench` result under the `concise`
+  profile. A model enters the list only after passing the benchmark. First
+  candidates to measure: Granite 4.0 1B, Qwen3.5 2B, Gemma 4 E2B, against the
+  current LFM.
+- **Backend.** Ollama is the default (already integrated; GGUF from Hugging
+  Face with `hf.co/<repo>:<quant>`). Where Ollama cannot be installed (snap
+  confinement, no administrator rights) the quick start offers a
+  `llama-server` that `opalabotcli` downloads and runs for the session, and
+  says why. It does not switch backends silently.
+- **One list for both front-ends.** The CLI owns the list and the
+  recommendation. The REPL shows it in the quick start and in `/quickstart`;
+  the GUI shows it in its installer through `opalabotcli setup local --list
+  --json` and `opalabotcli setup local --model <id>` (JSON progress), since an
+  ACP session has no wizard. The GUI's own translation and look-up may use the
+  same local model through the catalog instead of downloading a second one.
+- **Expectations.** A small model is the free, offline start and a cheap helper
+  (chat titles, monitor checks, compaction summaries). The quick start ends by
+  pointing at `/connect` for larger work.

@@ -12,7 +12,6 @@ Manipulate files/directories and run commands, restricted to the project workspa
 - `search_code(pattern, path=".", regex=False)` — find text/regex matches with line numbers.
 - `find_symbol(name)` — where a function/class/LaTeX label/macro/citation key is defined, with file:line.
 - `code_outline(path=".")` — a file's definitions with line numbers, or a folder's map.
-- `compile_latex(path="", draft=False)` — compile a `.tex` with Tectonic, the IDE's engine; `SUCCESS`/`FAILED` with `file:line` errors. The only way to compile LaTeX: never `pdflatex`/`xelatex`/`latexmk` in the shell.
 - `run_command(cmd)` — non-interactive shell command (build/test). Never for commands needing input, and never for servers.
 - `run_interactive_command(cmd)` — commands needing user input (e.g. `npm init`).
 - `run_background_command(cmd)` — long-running servers/dev processes; returns immediately.

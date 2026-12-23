@@ -459,10 +459,8 @@ def test_generate_image_rejects_empty_prompt(tmp_path, monkeypatch):
 # ─── OpalaBot: registration ──────────────────────────────────────────────────
 
 def test_generate_image_is_registered_for_the_main_agent_not_helpers(monkeypatch):
-    from opalabot.agent_stdin import ALL_TOOLS_MAP
     from opalabot.tools import get_helper_tools, get_workspace_action_tools
 
-    assert "generate_image" in ALL_TOOLS_MAP
     assert any(getattr(t, "name", "") == "generate_image" for t in get_workspace_action_tools())
     # A helper returns data; an image is a deliverable, made by the main agent.
     assert not any(getattr(t, "name", "") == "generate_image" for t in get_helper_tools())

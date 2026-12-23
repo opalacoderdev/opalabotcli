@@ -1426,9 +1426,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--delete", metavar="PROJECT_NAME", help="Delete a project and exit")
     parser.add_argument("--list-projects", action="store_true", help="List all projects and exit")
     parser.add_argument("--debug", action="store_true")
-    parser.add_argument("--stdin", action="store_true", help="Start agent server in stdin/stdout mode")
-    parser.add_argument("--gui", action="store_true", help="Start agent server with React Web GUI (Default)")
-    parser.add_argument("--cli", action="store_true", help="Start in interactive CLI REPL mode")
+    # Accepted for scripts written for OpalaBot, where it chose the REPL over the window.
+    parser.add_argument("--cli", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--project", metavar="NAME", help="Work on this project instead of the one in the current directory")
     parser.add_argument("--here", action="store_true", help="Skip the project list: open the current directory's project, or create one there")
     parser.add_argument(
@@ -1443,66 +1442,17 @@ def _read_stdin_prompt() -> str:
     return data.strip()
 
 
-def gui_bundle_path() -> str:
-    """Absolute path of the built React front-end inside the package."""
-    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "gui", "index.html")
-
-
-def _start_gui_or_explain() -> None:
-    """Launch the desktop window, or say plainly why this install cannot.
-
-    The graphical interface needs the ``gui`` extra and the built front-end
-    bundle, which a command-line install carries neither of. Starting anyway
-    would leave ``start_gui_server`` serving its API with no pages and opening a
-    browser on a blank one; falling back to the REPL instead would substitute a
-    different product for the one that was asked for. Both are worse than saying
-    what is missing.
-
-    A missing *pywebview* is deliberately not checked here: the server's own
-    fallback opens the built front-end in the default browser, which is still the
-    graphical interface.
-    """
-    bundle = gui_bundle_path()
-    if not os.path.exists(bundle):
-        T.error(_("cli_gui_unavailable"))
-        T.console.print(f"[dim]Front-end bundle not found at {_escape(bundle)}[/dim]")
-        sys.exit(2)
-    from .ide_server import start_gui_server
-
-    start_gui_server(host="127.0.0.1", port=3000)
-
-
 def _monitors_argv(argv: list[str]) -> list[str] | None:
     """The arguments of ``opalabot monitors ...``, or None for any other command.
 
-    The snap launcher always prepends ``--gui`` (snap/local/opalabot-launch), so
-    it is skipped here; a subcommand is otherwise the first argument.
+    A subcommand is the first argument.
     """
-    rest = [arg for arg in argv if arg != "--gui"]
-    if rest and rest[0] == "monitors":
-        return rest[1:]
+    if argv and argv[0] == "monitors":
+        return argv[1:]
     return None
 
 
-def _mcp_argv(argv: list[str]) -> list[str] | None:
-    from .protocol_stdio import mcp_argv
-
-    return mcp_argv(argv)
-
-
 def main() -> None:
-    # Before anything that could print: stdout is the MCP protocol channel.
-    mcp_args = _mcp_argv(sys.argv[1:])
-    if mcp_args is not None:
-        from .external_mcp import main as mcp_main
-
-        sys.exit(mcp_main(mcp_args))
-    hook_args = [arg for arg in sys.argv[1:] if arg != "--gui"]
-    if hook_args[:1] == ["agent-hook"]:
-        # Run by an external agent's hooks; prints nothing on stdout.
-        from .agent_hook import main as agent_hook_main
-
-        sys.exit(agent_hook_main(hook_args[1:]))
     monitors_args = _monitors_argv(sys.argv[1:])
     if monitors_args is not None:
         from .monitors.cli import main as monitors_main
@@ -1529,11 +1479,6 @@ def main() -> None:
 
     set_lang(args.lang)
 
-    if getattr(args, "stdin", False):
-        from .agent_stdin import start_stdin_server
-        start_stdin_server()
-        sys.exit(0)
-
     store = ProjectStore(db_path=args.db)
 
     if getattr(args, "list_projects", False):
@@ -1558,8 +1503,7 @@ def main() -> None:
             T.error(f"Project '{args.delete}' not found.")
         sys.exit(0)
 
-    # A prompt is a command-line run by definition; the REPL and the window are
-    # both interactive, and neither can carry one.
+    # A prompt is a one-turn run; the REPL is interactive and cannot carry one.
     if args.prompt:
         prompt = _read_stdin_prompt() if args.prompt == "-" else args.prompt
         if not prompt:
@@ -1572,11 +1516,6 @@ def main() -> None:
         if prompt.startswith("/"):
             sys.exit(asyncio.run(run_command_once(project, store, prompt, args)))
         sys.exit(asyncio.run(run_once(project, store, prompt, args)))
-
-    # Default to launching the GUI server unless --cli is explicitly passed
-    if not getattr(args, "cli", False):
-        _start_gui_or_explain()
-        sys.exit(0)
 
     try:
         # A fresh install has no model to run on: offer the quick start before

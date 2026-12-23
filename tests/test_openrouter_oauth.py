@@ -17,8 +17,9 @@ import pytest
 
 from opalabot import cli_catalog, context_discovery, models_store, openrouter_oauth
 from opalabot.cli_commands import REPLState
-from opalabot.cloud import oauth, transport
-from opalabot.cloud.base import CloudAuthError
+from opalabot import loopback_oauth as oauth
+from opalabot import net_transport as transport
+from opalabot.loopback_oauth import OAuthAuthorizationError
 
 
 @pytest.fixture
@@ -152,7 +153,7 @@ def test_expired_session_is_rejected_before_network_exchange(isolated_catalog, m
     expired_session = dict(challenge.session)
     expired_session["expires_at"] = time.time() - 1.0
 
-    with pytest.raises(CloudAuthError, match="expired"):
+    with pytest.raises(OAuthAuthorizationError, match="expired"):
         openrouter_oauth.complete_openrouter_authorization(
             expired_session,
             response={"code": "late-code", "state": expired_session["state"]},
@@ -173,7 +174,7 @@ def test_session_cannot_be_replayed(isolated_catalog, monkeypatch):
     response = {"code": "one-time-code", "state": challenge.session["state"]}
     openrouter_oauth.complete_openrouter_authorization(challenge.session, response=response)
 
-    with pytest.raises(CloudAuthError, match="already been used"):
+    with pytest.raises(OAuthAuthorizationError, match="already been used"):
         openrouter_oauth.complete_openrouter_authorization(challenge.session, response=response)
     assert len(calls) == 1
 
@@ -203,7 +204,7 @@ def test_post_json_extracts_nested_openrouter_error_message(monkeypatch):
 
     monkeypatch.setattr(transport, "urlopen", fake_urlopen)
 
-    with pytest.raises(CloudAuthError, match="Token request rejected: Invalid code"):
+    with pytest.raises(OAuthAuthorizationError, match="Token request rejected: Invalid code"):
         oauth.post_json("https://openrouter.ai/api/v1/auth/keys", {"code": "bad"})
 
 

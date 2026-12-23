@@ -418,7 +418,6 @@ async def run_team(project, *, title: str, goal: str, consensus: str, coordinato
         agent_instructions_blocks,
     )
     from .prompt_profiles import get_profile
-    from .prompt_surface import tools_for_surface
     from .token_usage import attach_usage_tracking
     from .config import model_prompt_profile
 
@@ -501,7 +500,7 @@ async def run_team(project, *, title: str, goal: str, consensus: str, coordinato
             + reminder
         )
         agent = _llm_agent(
-            f"team_{charter.coordinator.id}", system, tools_for_surface([wrap_tool(t) for t in tools]),
+            f"team_{charter.coordinator.id}", system, [wrap_tool(t) for t in tools],
             max_tool_calls=4 * charter.max_rounds + 20,
             max_iterations=None,
         )
@@ -515,7 +514,7 @@ async def run_team(project, *, title: str, goal: str, consensus: str, coordinato
     def member_factory(member: TeamMember, system_prompt: str, tools: list):
         member_runs["n"] += 1
         profile_name = member.metadata.get("tools", PROFILE_READ)
-        member_tools = tools_for_surface(
+        member_tools = (
             [wrap_tool(t) for t in _member_tools(profile_name)] + [wrap_tool(t) for t in tools]
         )
         system = (

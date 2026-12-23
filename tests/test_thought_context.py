@@ -118,35 +118,6 @@ async def test_a_summary_that_never_fits_fails_instead_of_being_cut(monkeypatch)
         )
 
 
-@pytest.mark.asyncio
-async def test_thought_settings_endpoint_round_trips(monkeypatch, tmp_path):
-    import opalabot.ui_settings as ui
-    from opalabot.ide_server import AsyncHTTPServer
-
-    monkeypatch.setattr(ui, "_SETTINGS_PATH", tmp_path / "ui_settings.json")
-    server = AsyncHTTPServer()
-    responses = []
-    server.send_response = lambda _w, status, body, content_type="text/plain": responses.append(
-        (status, json.loads(body.decode("utf-8")))
-    )
-    await server.route_api("POST", "/api/settings/thoughts", {}, {}, json.dumps({"thought_context_tokens": 64000}).encode(), AsyncMock())
-    await server.route_api("GET", "/api/settings/thoughts", {}, {}, b"", AsyncMock())
-    assert responses[-1] == (200, {
-        "thought_context_tokens": 64000,
-        "chat_thought_preview_tokens": 1000,
-    })
-
-    # The chat preview is a second, independent size: the chat shows the last
-    # lines of the running reasoning and the Agent Thinking panel holds all of
-    # it. Sending one must not reset the other.
-    await server.route_api("POST", "/api/settings/thoughts", {}, {}, json.dumps({"chat_thought_preview_tokens": 2500}).encode(), AsyncMock())
-    await server.route_api("GET", "/api/settings/thoughts", {}, {}, b"", AsyncMock())
-    assert responses[-1] == (200, {
-        "thought_context_tokens": 64000,
-        "chat_thought_preview_tokens": 2500,
-    })
-
-
 def test_recorded_reasoning_is_never_discarded_and_carries_its_token_count(monkeypatch):
     import opalabot.agent_stdin as stdin_mod
 

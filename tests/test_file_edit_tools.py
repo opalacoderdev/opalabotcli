@@ -806,10 +806,8 @@ def test_edit_file_does_not_create_files_or_edit_binaries_or_packages(tmp_path):
 
 def test_edit_file_is_a_gated_workspace_write_tool():
     from opalabot.tools import edit_file, get_workspace_action_tools
-    from opalabot.agent_stdin import ALL_TOOLS_MAP
 
     assert edit_file in get_workspace_action_tools()
-    assert ALL_TOOLS_MAP["edit_file"] is edit_file
 
 
 def test_edit_file_is_blocked_in_plan_mode(tmp_path):

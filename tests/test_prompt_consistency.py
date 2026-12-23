@@ -273,24 +273,6 @@ def test_the_helper_write_rule_names_only_its_scratch_area():
 
 # ── Inline editor ────────────────────────────────────────────────────────────
 
-def _inline_editor_prompt():
-    app = open(os.path.join(_REPO_ROOT, "gui_src", "src", "App.jsx"), encoding="utf-8").read()
-    start = app.index('"You are a precise inline content editor')
-    end = app.index('"Your entire output must contain only the replacement source."', start)
-    return app[start:end]
-
-
-def test_inline_editor_examples_follow_its_own_fence_rule():
-    prompt = _inline_editor_prompt()
-
-    assert "Legacy fence" not in prompt
-    # Only the example whose replacement contains a fenced block uses the envelope.
-    examples = [line for line in prompt.splitlines() if "Original:" in line]
-    fenced = [line for line in examples if "````content" in line]
-    assert len(examples) >= 3 and len(fenced) == 1
-    assert "```" in fenced[0].split("→", 1)[0], "the envelope is shown only for content with its own fence"
-    assert "The one exception" in prompt
-
 
 @pytest.mark.parametrize("reply, expected", [
     ("The system is functional.", "The system is functional."),

@@ -24,7 +24,7 @@ Spend disproportionate effort here. **Be aggressive. Be creative. Refuse to give
 ### Ways to build one, roughly in this order
 
 1. **Failing test** at whatever seam reaches the bug: unit, integration, end to end.
-2. **HTTP script** (curl or a short Python `requests` script) against a running dev server; start the server with `run_background_command` and read its output with `read_terminal`.
+2. **HTTP script** (curl or a short Python `requests` script) against a running dev server; start the server with `run_background_command` and read its output from the log file the result names.
 3. **CLI invocation** with a fixture input, diffing stdout against a known-good snapshot (`diff_files` compares two outputs).
 4. **Headless browser script** (Playwright, Puppeteer) that drives the UI and asserts on the DOM, the console or the network.
 5. **Replay a captured trace.** Save a real request, payload or event log to disk and replay it through the code path in isolation.

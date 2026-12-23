@@ -6,7 +6,7 @@ With no feature selected the main agent holds no tools and its request is a
 plain chat. Each selected group grants its tools and the prompt text that
 describes them: the SKILL.md sections marked with it under ``detailed``, one
 line under ``concise``. A new model starts with the default selection (web,
-commands, latex, ask); catalogs written with the legacy profiles are migrated
+commands, ask); catalogs written with the legacy profiles are migrated
 to the features that keep their tools (tests/test_models_store.py).
 """
 import asyncio
@@ -104,17 +104,24 @@ def test_two_profiles_in_interface_order():
     assert normalize_profile("bogus") == "detailed"
 
 
-def test_the_default_selection_talks_searches_runs_compiles_and_asks():
-    assert DEFAULT_FEATURES == ("web", "commands", "latex", "ask")
+def test_the_default_selection_talks_searches_runs_and_asks():
+    assert DEFAULT_FEATURES == ("web", "commands", "ask")
     assert feature_tool_names(DEFAULT_FEATURES) == {
         "web_search", "run_command", "run_python_script", "run_background_command",
-        "run_interactive_command", "compile_latex", "export_tex_to_docx", "ask_question",
+        "run_interactive_command", "ask_question",
     }
 
 
-def test_latex_and_documents_are_separate_groups():
-    assert feature_tool_names(["latex"]) == {"compile_latex", "export_tex_to_docx"}
-    assert feature_tool_names(["documents"]) == {"create_docx_file", "create_pptx_file", "convert_office_document"}
+def test_the_documents_group_carries_the_tex_export():
+    assert feature_tool_names(["documents"]) == {
+        "create_docx_file", "create_pptx_file", "convert_office_document", "export_tex_to_docx",
+    }
+
+
+def test_the_groups_of_the_desktop_window_are_gone():
+    """`latex` and `ide` were the desktop app's; a catalog naming them still loads."""
+    assert "latex" not in FEATURE_IDS and "ide" not in FEATURE_IDS
+    assert normalize_features(["web", "latex", "ide"]) == ["web"]
 
 
 def test_no_tool_belongs_to_two_groups():
@@ -146,7 +153,7 @@ def test_normalize_features_keeps_known_ids_in_dialog_order(raw, expected):
     ("full", [], ("detailed", list(FEATURE_IDS))),
     ("light", ["web"], ("concise", list(FEATURE_IDS))),
     ("tiny", [], ("concise", ["web", "memory", "read", "write", "commands", "ask"])),
-    ("alacarte", ["documents", "ask"], ("concise", ["latex", "documents", "ask"])),
+    ("alacarte", ["documents", "ask"], ("concise", ["documents", "ask"])),
     ("alacarte", None, ("concise", [])),
     ("concise", ["web"], ("concise", ["web"])),
     ("detailed", [], ("detailed", [])),
@@ -173,7 +180,8 @@ def test_min_context_grows_with_the_selection_and_the_profile():
         assert everything >= estimated_tokens(profile, FEATURE_IDS) / BASELINE_SHARE
     assert min_context_tokens("detailed", DEFAULT_FEATURES) >= min_context_tokens("concise", DEFAULT_FEATURES)
     # Every feature in detail is what the full profile asked for.
-    assert min_context_tokens("detailed", FEATURE_IDS) == 65536  # every group, detailed: ~25.5k tokens, past 75% of a 32k window
+    # Every group, detailed: ~24k tokens without the desktop window's groups, within 75% of a 32k window.
+    assert min_context_tokens("detailed", FEATURE_IDS) == 32768
 
 
 # --- the detailed body ------------------------------------------------------
@@ -206,7 +214,7 @@ def test_blocks_nest_and_any_listed_feature_opens_one():
 def test_the_detailed_body_names_only_tools_the_agent_holds_in_its_tool_list():
     """The *Your Direct Tools* section must not offer a tool the selection does not grant."""
     every_tool = {name for feature in PROMPT_FEATURES for name in feature.tools}
-    for features in (DEFAULT_FEATURES, ["read"], ["web", "memory"], ["ide"]):
+    for features in (DEFAULT_FEATURES, ["read"], ["web", "memory"], ["documents"]):
         rendered = render_detailed_body(_skill_body(), features, holds_tools=True)
         section = rendered.split("## Your Direct Tools", 1)[1].split("\n## ", 1)[0]
         named = {name for name in every_tool if f"`{name}`" in section}
@@ -258,7 +266,7 @@ def test_no_feature_still_plans_with_create_plan(tmp_path, monkeypatch, profile)
 
 @pytest.mark.parametrize("profile", PROFILE_NAMES)
 @pytest.mark.parametrize("features", [
-    ["web"], ["web", "memory"], ["read", "write", "commands"], ["ide", "ask"], list(DEFAULT_FEATURES),
+    ["web"], ["web", "memory"], ["read", "write", "commands"], ["documents", "ask"], list(DEFAULT_FEATURES),
 ])
 def test_the_agent_holds_exactly_the_selected_groups(tmp_path, monkeypatch, profile, features):
     _model(monkeypatch, profile, features)
@@ -316,15 +324,8 @@ def test_each_feature_brings_only_its_own_blocks(tmp_path, monkeypatch, profile)
     _model(monkeypatch, profile, ["web"])
     web_only = build_chat_orchestrator(_project(tmp_path), None).system_prompt
     assert "web_search" in web_only
-    for absent in ("helper policy", "## The IDE you work in", "start_team", "register_monitor",
-                   "edit_file", "compile_latex", "load_skill"):
+    for absent in ("helper policy", "start_team", "register_monitor", "edit_file", "load_skill"):
         assert absent not in web_only, absent
-
-    _model(monkeypatch, profile, ["ide"])
-    ide = build_chat_orchestrator(_project(tmp_path), None).system_prompt
-    assert "## The IDE you work in" in ide
-    # The map names only the window parts the agent holds.
-    assert "reveal_in_pdf" in ide and "compile_latex" not in ide
 
     _model(monkeypatch, profile, ["skills"])
     assert "helper policy" in build_chat_orchestrator(_project(tmp_path), None).system_prompt
@@ -511,7 +512,7 @@ def test_a_negated_marker_holds_when_its_group_is_off():
 #: gpt-oss report ran with (read without write), each group alone, and every
 #: group but one of the two that change files.
 _CONSISTENCY_SELECTIONS = (
-    [], ["ask"], list(DEFAULT_FEATURES), [*DEFAULT_FEATURES, "read", "ide"], ["read", "write", "ask"],
+    [], ["ask"], list(DEFAULT_FEATURES), [*DEFAULT_FEATURES, "read"], ["read", "write", "ask"],
     *([fid] for fid in FEATURE_IDS),
     [fid for fid in FEATURE_IDS if fid != "write"],
     [fid for fid in FEATURE_IDS if fid != "commands"],
@@ -560,7 +561,7 @@ def test_no_prompt_text_or_tool_description_names_a_tool_the_selection_lacks(tmp
 def test_with_commands_on_the_off_note_says_the_shell_still_writes_and_reads(tmp_path, monkeypatch, profile):
     """gpt-oss, with read and commands on and write off, told by the note only
     that "write" was off, refused to create a file run_command could create."""
-    _model(monkeypatch, profile, ["web", "memory", "read", "commands", "latex", "images", "skills", "ide", "ask"])
+    _model(monkeypatch, profile, ["web", "memory", "read", "commands", "documents", "images", "skills", "ask"])
     prompt = build_chat_orchestrator(_project(tmp_path), None)._build_system_prompt()
     note = prompt.split("witched off for this model", 1)[1]
     assert "you can still create and change files with `run_command`" in note

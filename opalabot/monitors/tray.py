@@ -239,7 +239,7 @@ def qt_available() -> tuple[bool, str]:
         found = False
     if found:
         return True, ""
-    return False, "PyQt6 is not installed (it comes with the desktop app's 'gui' extra)."
+    return False, "PyQt6 is not installed (it comes with the 'tray' extra: pip install 'opalabot[tray]')."
 
 
 def toolkit_available() -> tuple[bool, str]:

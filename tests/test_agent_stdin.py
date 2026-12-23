@@ -398,7 +398,6 @@ def test_visible_chat_response_strips_reasoning_channels():
     ) == "Visible answer."
 
 
-
 def test_sanitize_model_response_moves_channel_thought_to_snapshot():
     thoughts = []
 
@@ -457,75 +456,6 @@ def test_iteration_reflection_only_accepts_assistant_prose():
         "role": "assistant",
         "content": '{"name": "read_file", "arguments": {"path": "main.tex"}}',
     })
-
-
-@pytest.mark.asyncio
-async def test_handle_run_inline_normalizes_remote_ollama_api_base(monkeypatch):
-    import opalabot.agent_stdin as stdin_mod
-    import opalabot.config as config_mod
-    import opalabot.litellm_compat as compat_mod
-
-    captured = {}
-    events = []
-
-    class FakeInlineAgent:
-        def __init__(self, **kwargs):
-            captured.update(kwargs)
-            self.name = kwargs["name"]
-            self.model = kwargs["model"]
-            self.model_kargs = kwargs["model_kwargs"]
-            self.model_kwargs = kwargs["model_kwargs"]
-            self.internal_history = []
-            self.on_thinking = None
-            self.on_chunk = None
-            self.on_iteration = None
-
-        async def _acompletion(self, *args, **kwargs):
-            return None
-
-        async def run(self, agent_input):
-            assert self.on_thinking is None
-            assert self.on_chunk is None
-            assert self.on_iteration is None
-            return SimpleNamespace(response="ok")
-
-    monkeypatch.setattr(stdin_mod, "LLMAgentBlock", FakeInlineAgent)
-    monkeypatch.setattr(compat_mod, "wrap_agent_litellm_compat", lambda agent: agent)
-    monkeypatch.setattr(stdin_mod, "print_event", lambda event, data: events.append((event, data)))
-    monkeypatch.setattr(config_mod, "get_agent_model", lambda _agent_name, default=None: default)
-    monkeypatch.setattr(
-        config_mod,
-        "get_agent_llm_kwargs",
-        # `model_override` is passed so the kwargs belong to the model that will
-        # actually run, not to the role's default catalog entry.
-        lambda _agent_name, model_override=None: {"api_base": "http://100.85.255.111:11434/v1"},
-    )
-    monkeypatch.setattr(config_mod, "model_supports_thinking", lambda _model: False)
-    monkeypatch.setattr(stdin_mod, "current_project", None)
-    monkeypatch.setattr(stdin_mod, "current_store", None)
-    monkeypatch.setattr(stdin_mod, "current_memgpt", None)
-
-    await stdin_mod.handle_run({
-        "agent": "inline_editor",
-        "model": "ollama/gpt-oss:20b",
-        "system_prompt": "Return a replacement.",
-        "prompt": "Replace this text.",
-        "tools": [],
-        "inline_response_contract": "replacement_only",
-        "model_params": {
-            "max_tokens": 123,
-            "stream": True,
-        },
-    })
-
-    # Ollama models always run on the native chat route now, independently of
-    # thinking (see test_agent_config.py); this test is about the api_base below.
-    assert captured["model"] == "ollama_chat/gpt-oss:20b"
-    assert captured["model_kwargs"]["api_base"] == "http://100.85.255.111:11434"
-    assert events == [("agent_response", {"response": "ok"})]
-    assert captured["tools"] == []
-    assert captured["model_kwargs"]["max_tokens"] == 123
-    assert captured["model_kwargs"]["stream"] is False
 
 
 @pytest.mark.asyncio
@@ -779,7 +709,6 @@ async def test_handle_run_does_not_duplicate_user_message_on_failed_retries(monk
         "simulated api failure",
         "simulated api failure",
     ]
-
 
 
 @pytest.mark.asyncio
@@ -1262,27 +1191,6 @@ async def test_handle_run_finalizes_checkpoint_when_cancelled(monkeypatch, tmp_p
         "changed_files": ["cancelled.tex"],
         "project_path": str(tmp_path),
     }) in events
-
-
-@pytest.mark.asyncio
-async def test_server_interrupt_acknowledges_immediately_and_cancels_once():
-    from opalabot.ide_server import AsyncHTTPServer
-
-    server = AsyncHTTPServer()
-    event_queue = asyncio.Queue()
-    blocker = asyncio.Event()
-    agent_task = asyncio.create_task(blocker.wait())
-
-    server._emit_agent_cancelled_once(agent_task, event_queue)
-    event = event_queue.get_nowait()
-
-    assert event["event"] == "cancelled"
-    assert not agent_task.done()
-    assert server._request_agent_cancel_once(agent_task) is True
-    assert server._request_agent_cancel_once(agent_task) is False
-
-    with pytest.raises(asyncio.CancelledError):
-        await agent_task
 
 
 @pytest.mark.asyncio

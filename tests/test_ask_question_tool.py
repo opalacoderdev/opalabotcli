@@ -5,7 +5,6 @@ import pytest
 from unittest.mock import AsyncMock, patch
 
 from opalabot.tools import ask_question, ask_human, get_helper_tools
-from opalabot.agent_stdin import ALL_TOOLS_MAP
 from opalabot.memgpt_runtime import build_chat_orchestrator
 from opalabot.project import ProjectData
 from opalabot.skills import parse_skill_md, find_skill_dir
@@ -67,13 +66,6 @@ def test_ask_question_in_available_tools():
     assert ask_human in tools
     tool_names = [getattr(t, "name", getattr(t, "__name__", str(t))) for t in tools]
     assert "ask_question" in tool_names
-
-
-
-def test_ask_question_in_all_tools_map():
-    """ALL_TOOLS_MAP must contain ask_question."""
-    assert "ask_question" in ALL_TOOLS_MAP
-    assert ALL_TOOLS_MAP["ask_question"] == ask_question
 
 
 def test_chat_orchestrator_exposes_ask_question(tmp_path):

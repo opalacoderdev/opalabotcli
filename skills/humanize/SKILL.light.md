@@ -8,8 +8,8 @@ degrader (no injected typos or slang), not a translator (keep the source
 language).
 
 ## 1. Target
-From the context: the file path, or `get_editor_state` for the selection/focused
-file, or text pasted in the context. Scope = file / section / selection.
+From the context: the file path, or text pasted in the context. Scope = file /
+section / selection.
 Intensity = `light` (phrasing only), `standard` (default: sentence by sentence,
 same paragraphs), `deep` (may merge, split, and cut empty sentences).
 Only if the request names neither scope nor target, call `ask_question` **once**.

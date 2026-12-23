@@ -13,9 +13,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.memgpt_runtime import build_chat_orchestrator
-from opalabot.onboarding import PILOT_SKILL_NAME, pilot_skill_content
 from opalabot.project import ProjectData, ProjectStore, tutorial_chat_id
 from opalabot.tutorial import (
     get_topic,
@@ -69,13 +67,6 @@ def test_resolve_lang_follows_the_os_when_nothing_was_ever_chosen(monkeypatch):
     assert resolve_lang() == "en"
     _stored_lang(monkeypatch, "", "pt")
     assert resolve_lang() == "pt"
-
-
-def test_pilot_skill_for_an_english_ui_with_no_saved_language_is_english(monkeypatch):
-    _stored_lang(monkeypatch, "", "en")
-    content = pilot_skill_content(resolve_lang("en-US"))
-    assert "# OpalaBot Instructor" in content
-    assert "Instrutor" not in content.split("\n## ", 1)[0]
 
 
 def test_both_guides_expose_the_same_topics_in_the_same_order():
@@ -269,21 +260,6 @@ def test_orchestrator_does_not_load_the_guide_in_other_chats(tmp_path):
 # 3. The endpoints
 # ---------------------------------------------------------------------------
 
-def _api_harness(tmp_path, monkeypatch):
-    """A server whose responses are collected instead of written to a socket."""
-    db_path = str(tmp_path / "projects.db")
-    store = ProjectStore(db_path=db_path)
-    monkeypatch.setattr("opalabot.config.DEFAULT_DB_PATH", db_path)
-
-    server = AsyncHTTPServer()
-    responses = []
-
-    def mock_send_response(_writer, status_code, body, content_type="text/plain"):
-        responses.append((status_code, json.loads(body.decode("utf-8")), content_type))
-
-    server.send_response = mock_send_response
-    return store, server, responses
-
 
 async def _post(server, path, payload):
     await server.route_api(
@@ -291,188 +267,9 @@ async def _post(server, path, payload):
     )
 
 
-@pytest.mark.asyncio
-async def test_open_creates_the_reserved_chat_and_seeds_the_intro(tmp_path, monkeypatch):
-    store, server, responses = _api_harness(tmp_path, monkeypatch)
-    store.create("myproj", "auto", "", project_path=str(tmp_path / "project"))
-
-    await _post(server, "/api/tutorial/open", {"project_name": "myproj", "lang": "en"})
-
-    status_code, data, _ = responses[0]
-    assert status_code == 200
-    assert data["chat_id"] == "tutorial_myproj"
-    assert data["created"] is True
-    assert len(data["history"]) == 1
-    assert data["history"][0]["role"] == "assistant"
-    assert data["history"][0]["content"] == load_intro("en")
-    assert [t["id"] for t in data["topics"]] == [t["id"] for t in load_topics("en")]
-
-
-@pytest.mark.asyncio
-async def test_open_is_idempotent_and_does_not_restack_the_intro(tmp_path, monkeypatch):
-    store, server, responses = _api_harness(tmp_path, monkeypatch)
-    store.create("myproj", "auto", "", project_path=str(tmp_path / "project"))
-
-    await _post(server, "/api/tutorial/open", {"project_name": "myproj", "lang": "en"})
-    await _post(server, "/api/tutorial/open", {"project_name": "myproj", "lang": "en"})
-
-    first, second = responses[0][1], responses[1][1]
-    assert first["chat_id"] == second["chat_id"]
-    assert second["created"] is False
-    assert len(second["history"]) == 1
-
-    chats = store.load("myproj").chats
-    assert sum(1 for c in chats if c["id"] == "tutorial_myproj") == 1
-
-
-@pytest.mark.asyncio
-async def test_open_rejects_an_unknown_project(tmp_path, monkeypatch):
-    _store, server, responses = _api_harness(tmp_path, monkeypatch)
-
-    await _post(server, "/api/tutorial/open", {"project_name": "nope"})
-
-    assert responses[0][0] == 404
-
-
-@pytest.mark.asyncio
-async def test_answer_persists_the_question_and_the_guide_answer(tmp_path, monkeypatch):
-    store, server, responses = _api_harness(tmp_path, monkeypatch)
-    store.create("myproj", "auto", "", project_path=str(tmp_path / "project"))
-    await _post(server, "/api/tutorial/open", {"project_name": "myproj", "lang": "en"})
-
-    await _post(server, "/api/tutorial/answer", {
-        "project_name": "myproj", "topic_id": "providers", "lang": "en",
-    })
-
-    status_code, data, _ = responses[-1]
-    assert status_code == 200
-    topic = get_topic("providers", "en")
-    assert [m["role"] for m in data["messages"]] == ["user", "assistant"]
-    assert data["messages"][0]["content"] == topic["question"]
-    assert data["messages"][1]["content"] == topic["answer"]
-
-    # Persisted, not UI-only: it must survive a reload and become model context.
-    stored = store.load("myproj", chat_id="tutorial_myproj").history
-    assert len(stored) == 3
-    assert stored[-1]["content"] == topic["answer"]
-
-
-@pytest.mark.asyncio
-async def test_answer_rejects_an_unknown_topic(tmp_path, monkeypatch):
-    store, server, responses = _api_harness(tmp_path, monkeypatch)
-    store.create("myproj", "auto", "", project_path=str(tmp_path / "project"))
-    await _post(server, "/api/tutorial/open", {"project_name": "myproj"})
-
-    await _post(server, "/api/tutorial/answer", {
-        "project_name": "myproj", "topic_id": "does-not-exist",
-    })
-
-    status_code, data, _ = responses[-1]
-    assert status_code == 404
-    assert "does-not-exist" in data["error"]
-    # Nothing was appended in place of the missing topic.
-    assert len(store.load("myproj", chat_id="tutorial_myproj").history) == 1
-
-
-@pytest.mark.asyncio
-async def test_answer_before_open_reports_the_missing_chat(tmp_path, monkeypatch):
-    store, server, responses = _api_harness(tmp_path, monkeypatch)
-    store.create("myproj", "auto", "", project_path=str(tmp_path / "project"))
-
-    await _post(server, "/api/tutorial/answer", {
-        "project_name": "myproj", "topic_id": "overview",
-    })
-
-    assert responses[-1][0] == 404
-
-
-@pytest.mark.asyncio
-async def test_chat_list_publishes_the_tutorial_chat_id_only_once_it_exists(tmp_path, monkeypatch):
-    """The client must not reconstruct the reserved id to recognise the chat."""
-    store, server, responses = _api_harness(tmp_path, monkeypatch)
-    store.create("myproj", "auto", "", project_path=str(tmp_path / "project"))
-
-    async def chat_list():
-        await server.route_api(
-            "GET", "/api/chat/list", {"project_name": ["myproj"]}, {}, b"", AsyncMock()
-        )
-        return responses[-1][1]
-
-    assert (await chat_list())["tutorial_chat_id"] == ""
-
-    await _post(server, "/api/tutorial/open", {"project_name": "myproj"})
-
-    assert (await chat_list())["tutorial_chat_id"] == "tutorial_myproj"
-
-
-@pytest.mark.asyncio
-async def test_topics_endpoint_serves_the_menu_alone(tmp_path, monkeypatch):
-    _store, server, responses = _api_harness(tmp_path, monkeypatch)
-
-    await server.route_api(
-        "GET", "/api/tutorial/topics", {"lang": ["en"]}, {}, b"", AsyncMock()
-    )
-
-    status_code, data, _ = responses[-1]
-    assert status_code == 200
-    assert [t["id"] for t in data["topics"]] == [t["id"] for t in load_topics("en")]
-    assert "history" not in data
-
-
-@pytest.mark.asyncio
-async def test_tutorial_history_is_readable_through_the_normal_chat_endpoint(tmp_path, monkeypatch):
-    store, server, responses = _api_harness(tmp_path, monkeypatch)
-    store.create("myproj", "auto", "", project_path=str(tmp_path / "project"))
-    await _post(server, "/api/tutorial/open", {"project_name": "myproj", "lang": "en"})
-
-    await server.route_api(
-        "GET",
-        "/api/chat/history",
-        {"project_name": ["myproj"], "chat_id": ["tutorial_myproj"]},
-        {},
-        b"",
-        AsyncMock(),
-    )
-
-    status_code, data, _ = responses[-1]
-    assert status_code == 200
-    assert data["chat_id"] == "tutorial_myproj"
-    assert data["history"][0]["content"] == load_intro("en")
-
-
 # ---------------------------------------------------------------------------
 # 4. The pilot-project skill is generated from the same guide
 # ---------------------------------------------------------------------------
-
-@pytest.mark.parametrize("lang", ["en", "pt"])
-def test_pilot_skill_embeds_the_shared_guide(lang):
-    content = pilot_skill_content(lang)
-    assert content.startswith("---\n")
-    assert f"name: {PILOT_SKILL_NAME}\n" in content
-    assert load_guide(lang).strip() in content
-
-
-def test_pilot_skill_no_longer_advertises_unimplemented_commands():
-    """The hardcoded blobs it replaced promised `/goal` and `/grill-me`, which did
-    not exist. `/grill-me` exists now, as an Asset Store skill the user runs by
-    typing its name (PROJECT_DESIGN 2.29); `/goal` still does not. So the rule is
-    the general one: every `/name` the guide advertises is a built-in command or
-    a skill the store can install -- or one of the built-in aliases (2.20.5)."""
-    import re
-
-    from opalabot.assetstore import list_assets
-    from opalabot.cli_commands import _registry
-
-    known = {name.lstrip("/") for name in _registry.names()}
-    known |= {alias.name.lstrip("/") for alias in _registry.list_aliases() if alias.source == "builtin"}
-    known |= {asset["id"] for asset in list_assets("skill")}
-    for lang in ("en", "pt"):
-        content = pilot_skill_content(lang)
-        assert "/goal" not in content
-        advertised = set(re.findall(r"`/([a-z][a-z0-9_-]*)", content))
-        # `/name` / `/nome` are the placeholder; `/workspace` is the sandbox's mount path.
-        advertised -= {"name", "nome", "workspace"}
-        assert advertised - known == set(), f"[{lang}] unknown commands advertised"
 
 
 @pytest.mark.parametrize("lang", ["en", "pt"])

@@ -13,7 +13,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from opalabot.monitors import agent_tools, api, daemon as daemon_mod, engine as engine_mod
+from opalabot.monitors import agent_tools, daemon as daemon_mod, engine as engine_mod
 from opalabot.monitors import notify, service, spec, store as st, wake_runner
 from opalabot.monitors.checks import CheckError
 from opalabot.monitors.spec import MonitorSpecError, normalize_spec
@@ -984,13 +984,6 @@ class TestNoChatNeverRunsElsewhere:
         with pytest.raises(ValueError, match="names no chat"):
             mstore.enqueue_wake(monitor, "p", "d")
 
-    def test_the_window_never_receives_one(self, mstore):
-        wake_id = self._legacy_wake(mstore)
-        body = asyncio.run(api.handle("/api/monitors/poll", "POST", {"project_name": "proj", "idle": True}, {},
-                                      turn_active=False))[1]
-        assert body["wake"] is None
-        wake = st.MonitorStore().get_wake(wake_id)
-        assert wake["status"] == st.WAKE_FAILED and "names no chat" in wake["error"]
 
     def test_the_daemon_fails_it(self, mstore, clock):
         wake_id = self._legacy_wake(mstore)
@@ -1341,73 +1334,9 @@ class TestTurnLease:
         assert st.MonitorStore().lease_holder("proj", "chat-2") is None
 
 
-# ── Window API ──────────────────────────────────────────────────────────────
-
-class TestApi:
-    def _call(self, path, method="GET", data=None, query=None, turn_active=False, focus=None):
-        return asyncio.run(api.handle(path, method, data or {}, query or {}, turn_active=turn_active,
-                                      focus_window=focus))
-
-    def test_poll_claims_a_wakeup_of_the_open_project_when_idle(self):
-        mstore = st.MonitorStore()
-        monitor = mstore.create_monitor(_wake_spec())
-        wake_id = mstore.enqueue_wake(monitor, "p", "d")
-        busy = self._call("/api/monitors/poll", "POST", {"project_name": "proj", "idle": True}, turn_active=True)
-        assert busy[1]["wake"] is None
-        status, body = self._call("/api/monitors/poll", "POST", {"project_name": "proj", "idle": True})
-        assert status == 200 and body["wake"]["id"] == wake_id
-        assert mstore.live_hosts("gui", 20)[0]["project"] == "proj"
-        assert self._call("/api/monitors/wake/finish", "POST", {"id": wake_id, "status": "released"})[1]["ok"]
-        assert mstore.get_wake(wake_id)["status"] == st.WAKE_PENDING
-
-    def test_poll_leaves_new_chat_wakeups_to_the_daemon_and_reports_events(self):
-        mstore = st.MonitorStore()
-        monitor = mstore.create_monitor(_wake_spec())
-        fresh = mstore.enqueue_wake(monitor, "p", "d", chat_id="fresh", new_chat=True)
-        body = self._call("/api/monitors/poll", "POST", {"project_name": "proj", "idle": True})[1]
-        assert body["wake"] is None and mstore.get_wake(fresh)["status"] == st.WAKE_PENDING
-        assert body["unseen_events"] == 0 and body["events"] == []
-        mstore.claim_wake(fresh, "daemon", os.getpid())
-        mstore.finish_wake(fresh, st.WAKE_DONE, result="Summary of the news")
-        body = self._call("/api/monitors/poll", "POST", {"project_name": "proj"})[1]
-        assert body["unseen_events"] == 1
-        event = body["events"][0]
-        assert (event["monitor_name"], event["chat_id"], event["result"], event["new_chat"]) == ("build", "fresh", "Summary of the news", 1)
-        assert self._call("/api/monitors")[1]["events"][0]["id"] == fresh
-        self._call("/api/monitors/events/seen", "POST")
-        assert self._call("/api/monitors/poll", "POST", {"project_name": "proj"})[1]["unseen_events"] == 0
-
-    def test_poll_delivers_a_click_and_raises_the_window(self):
-        mstore = st.MonitorStore()
-        mstore.add_open_request("proj", "/p", "c9")
-        focused = []
-        body = self._call("/api/monitors/poll", "POST", {"project_name": "x"}, focus=lambda: focused.append(1))[1]
-        assert body["open"]["chat_id"] == "c9" and focused == [1]
-
-    def test_actions(self):
-        mstore = st.MonitorStore()
-        monitor = mstore.create_monitor(_spec())
-        assert self._call("/api/monitors/action", "POST", {"id": monitor["id"], "action": "pause"})[0] == 200
-        assert self._call("/api/monitors/action", "POST", {"id": monitor["id"], "action": "pause"})[0] == 409
-        assert self._call("/api/monitors/action", "POST", {"id": monitor["id"], "action": "explode"})[0] == 400
-        listing = self._call("/api/monitors")[1]
-        assert listing["monitors"][0]["status"] == st.STATUS_PAUSED
-
-    def test_create_refuses_an_invalid_spec(self):
-        status, body = self._call("/api/monitors/create", "POST", {"spec": {"name": "x"}})
-        assert status == 400 and "type" in body["error"]
-
-
 # ── Command line ────────────────────────────────────────────────────────────
 
 class TestCli:
-    def test_monitors_subcommand_is_found_after_the_snap_gui_flag(self):
-        from opalabot.cli import _monitors_argv
-
-        assert _monitors_argv(["--gui", "monitors", "list"]) == ["list"]
-        assert _monitors_argv(["monitors", "list"]) == ["list"]
-        assert _monitors_argv(["monitors"]) == []
-        assert _monitors_argv(["--cli"]) is None
 
     def test_list_and_pause(self, capsys):
         from opalabot.monitors.cli import main
@@ -1460,23 +1389,6 @@ class TestConsistencyReview:
         assert mstore.get_monitor(monitor["id"])["status"] == st.STATUS_EXPIRED
         assert "time limit" in mstore.undelivered_notifications()[0]["body"]
 
-    def test_cancelling_a_finished_monitor_is_refused_everywhere(self):
-        mstore = st.MonitorStore()
-        monitor = mstore.create_monitor(_spec())
-        mstore.set_status(monitor["id"], st.STATUS_COMPLETED, "fired")
-        status, body = asyncio.run(api.handle("/api/monitors/action", "POST",
-                                              {"id": monitor["id"], "action": "cancel"}, {}, turn_active=False))
-        assert status == 409 and "already completed" in body["error"]
-        assert mstore.get_monitor(monitor["id"])["status"] == st.STATUS_COMPLETED
-
-    def test_a_wakeup_the_user_watched_is_not_an_unseen_event(self):
-        mstore = st.MonitorStore()
-        monitor = mstore.create_monitor(_wake_spec())
-        wake_id = mstore.enqueue_wake(monitor, "p", "d")
-        mstore.claim_wake(wake_id, "gui", os.getpid())
-        asyncio.run(api.handle("/api/monitors/wake/finish", "POST", {"id": wake_id, "status": "done"}, {},
-                               turn_active=False))
-        assert mstore.get_wake(wake_id)["seen"] == 1 and mstore.unseen_events() == 0
 
     def test_the_status_probes_the_service_manager_once_per_period(self, monkeypatch):
         calls = []
@@ -1488,47 +1400,22 @@ class TestConsistencyReview:
             backend.available()
         assert calls == [1]
 
-    def test_the_panel_status_runs_off_the_event_loop(self, monkeypatch):
-        import threading as _threading
 
-        main = _threading.get_ident()
-        seen = []
-        monkeypatch.setattr(service, "daemon_status", lambda: seen.append(_threading.get_ident()) or {})
-        asyncio.run(api.handle("/api/monitors", "GET", {}, {}, turn_active=False))
-        assert seen and seen[0] != main
-
-    def test_a_background_turn_gets_no_window_tools_and_no_window_prompt(self, monkeypatch):
+    def test_a_background_turn_is_not_offered_the_terminal_commands(self, monkeypatch):
         from opalabot import agent_stdin
-        from opalabot.prompt_surface import GUI_ONLY_TOOLS, body_for_surface, tools_for_surface
+        from opalabot.prompt_surface import body_for_surface
 
-        tools = [types.SimpleNamespace(name=name) for name in ("read_file", *GUI_ONLY_TOOLS)]
-        body = "- `open_file` opens a file\n- `/compile` builds the PDF\n- `read_file` reads"
+        body = "- `/tools` shows tool calls\n- `read_file` reads"
         monkeypatch.setattr(agent_stdin, "_reply_surface", agent_stdin.REPLY_SURFACE_BACKGROUND)
-        assert [tool.name for tool in tools_for_surface(tools)] == ["read_file"]
         filtered = body_for_surface(body)
-        assert "open_file" not in filtered and "/compile" not in filtered and "read_file" in filtered
-        monkeypatch.setattr(agent_stdin, "_reply_surface", None)
-        assert len(tools_for_surface(tools)) == len(tools)
+        assert "/tools" not in filtered and "read_file" in filtered
+        monkeypatch.setattr(agent_stdin, "_reply_surface", agent_stdin.REPLY_SURFACE_TERMINAL)
+        assert body_for_surface(body) == body
 
     def test_the_background_prompt_block_replaces_the_window_block(self):
         from opalabot import memgpt_runtime
 
         block = memgpt_runtime._BACKGROUND_REPLY_BLOCK
-        assert "nobody is watching" in block and "renders Markdown" in block
-        assert "The IDE you work in" not in block
+        assert "nobody is watching" in block and "plain prose" in block
 
 
-def test_clearing_events_keeps_what_has_not_finished():
-    mstore = st.MonitorStore()
-    monitor = mstore.create_monitor(_wake_spec())
-    done = mstore.enqueue_wake(monitor, "p", "d")
-    mstore.claim_wake(done, "daemon", os.getpid())
-    mstore.finish_wake(done, st.WAKE_DONE, result="r")
-    running = mstore.enqueue_wake(monitor, "p", "d")
-    mstore.claim_wake(running, "daemon", os.getpid())
-    pending = mstore.enqueue_wake(monitor, "p", "d")
-    status, body = asyncio.run(api.handle("/api/monitors/events/clear", "POST", {}, {}, turn_active=False))
-    assert status == 200 and body["cleared"] == 1
-    assert mstore.recent_events() == [] and mstore.unseen_events() == 0
-    assert mstore.get_wake(running)["status"] == st.WAKE_CLAIMED
-    assert mstore.get_wake(pending)["status"] == st.WAKE_PENDING

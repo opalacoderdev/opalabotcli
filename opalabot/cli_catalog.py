@@ -406,7 +406,7 @@ async def openrouter_sign_in(*, connection_id: str = "", label: str = "") -> dic
     """
     import asyncio
 
-    from .cloud.base import CloudError
+    from .loopback_oauth import OAuthError
     from .openrouter_oauth import (
         begin_openrouter_authorization,
         cancel_openrouter_authorization,
@@ -434,7 +434,7 @@ async def openrouter_sign_in(*, connection_id: str = "", label: str = "") -> dic
         cancel_openrouter_authorization(challenge.session)
         T.warning(_("cli_action_cancelled"))
         return None
-    except CloudError as exc:
+    except OAuthError as exc:
         T.error(str(exc))
         return None
     except Exception as exc:

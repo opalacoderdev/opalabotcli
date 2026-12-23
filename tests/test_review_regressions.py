@@ -1,4 +1,4 @@
-"""Regression tests for plan authority and cloud file preservation."""
+"""Regression tests for plan authority."""
 import asyncio
 import json
 import os
@@ -6,10 +6,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-
-from opalabot.cloud.engine import SyncEngine
-from opalabot.cloud.providers.local_folder import LocalFolderProvider
-from opalabot.cloud.state import CloudSettings, CloudState
 
 
 @pytest.mark.parametrize("command", ["pwd", "echo ok ; touch marker", "find . -delete", "echo $(touch marker)"])
@@ -88,123 +84,3 @@ def test_unapproved_plan_never_enables_execution(monkeypatch, outcome):
     assert all(future not in bridge._gui_input_pending.values() for future in futures)
 
 
-@pytest.fixture
-def mirror(tmp_path):
-    local = tmp_path / "local"
-    local.mkdir()
-    remote = tmp_path / "remote"
-    remote.mkdir()
-    provider = LocalFolderProvider(str(remote))
-    state = CloudState(settings=CloudSettings(enabled=True))
-    root = Path(provider.ensure_root("local"))
-    return local, root, provider, state
-
-
-@pytest.mark.parametrize("name", [".env", ".git/config", "nested/node_modules/a.js", ".opalabot/cloud/state.json"])
-def test_remote_excluded_file_never_overwrites_local(mirror, name):
-    local, root, provider, state = mirror
-    for directory, text in [(local, "local"), (root, "remote")]:
-        target = directory / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text)
-    report = SyncEngine(str(local), provider, state).run()
-    assert report.ok
-    assert not report.downloaded
-    assert (local / name).read_text() == "local"
-    assert (root / name).read_text() == "remote"
-
-
-def test_excluding_tracked_file_preserves_both_copies_and_baseline(mirror):
-    local, root, provider, state = mirror
-    (local / "main.tex").write_text("initial")
-    assert SyncEngine(str(local), provider, state).run().ok
-    original = state.entries["main.tex"]
-    state.settings.extra_excludes = ["main.tex"]
-    (local / "main.tex").write_text("local edit while ignored")
-    report = SyncEngine(str(local), provider, state).run()
-    assert report.ok and report.changed == 0
-    assert (root / "main.tex").read_text() == "initial"
-    assert state.entries["main.tex"] == original
-    state.settings.extra_excludes = []
-    assert SyncEngine(str(local), provider, state).run().uploaded == ["main.tex"]
-    assert (root / "main.tex").read_text() == "local edit while ignored"
-
-
-@pytest.mark.parametrize("conflict", [False, True])
-def test_edit_during_upload_is_detected_next_pass(mirror, monkeypatch, conflict):
-    local, root, provider, state = mirror
-    source = local / "main.tex"
-    source.write_text("AAAA")
-    if conflict:
-        assert SyncEngine(str(local), provider, state).run().ok
-        source.write_text("LLLL")
-        (root / "main.tex").write_text("RRRR")
-    expected = source.read_text()
-    original_upload = provider.upload
-    uploaded_paths = []
-    def upload(*args, **kwargs):
-        uploaded_paths.append(Path(args[2]))
-        assert Path(args[2]) != source
-        result = original_upload(*args, **kwargs)
-        source.write_text("BBBB")
-        stat = source.stat()
-        os.utime(source, ns=(stat.st_atime_ns, stat.st_mtime_ns + 2_000_000_000))
-        return result
-    monkeypatch.setattr(provider, "upload", upload)
-    assert SyncEngine(str(local), provider, state).run().ok
-    assert (root / "main.tex").read_text() == expected
-    assert all(not path.exists() for path in uploaded_paths)
-    monkeypatch.setattr(provider, "upload", original_upload)
-    report = SyncEngine(str(local), provider, state).run()
-    assert "main.tex" in report.uploaded
-    assert (root / "main.tex").read_text() == "BBBB"
-
-
-def test_chat_export_is_ignored_when_chat_sync_disabled(mirror):
-    local, root, provider, state = mirror
-    state.settings.include_chats = False
-    name = ".opalabot/session/chats.json"
-    target = local / name
-    target.parent.mkdir(parents=True)
-    target.write_text('{"private":"conversation"}')
-    assert SyncEngine(str(local), provider, state).run().changed == 0
-    assert not (root / name).exists()
-
-
-def test_file_changed_while_preparing_snapshot_is_not_uploaded(mirror, monkeypatch):
-    import opalabot.cloud.engine as engine
-    local, root, provider, state = mirror
-    source = local / 'main.tex'
-    source.write_text('initial')
-    original = engine.shutil.copyfile
-    snapshots = []
-    def copy(src, dest):
-        original(src, dest)
-        snapshots.append(Path(dest))
-        source.write_text('changed while copying')
-    monkeypatch.setattr(engine.shutil, 'copyfile', copy)
-    report = SyncEngine(str(local), provider, state).run()
-    assert not report.ok and 'changed while preparing upload' in report.errors[0][1]
-    assert not (root / 'main.tex').exists()
-    assert not state.entries
-    assert all(not snapshot.exists() for snapshot in snapshots)
-
-
-def test_failed_upload_cleans_snapshot_and_preserves_baseline(mirror, monkeypatch):
-    from opalabot.cloud.base import CloudError
-    local, root, provider, state = mirror
-    source = local / 'main.tex'
-    source.write_text('initial')
-    assert SyncEngine(str(local), provider, state).run().ok
-    baseline = state.entries['main.tex']
-    source.write_text('new content')
-    snapshots = []
-    def fail(root, rel, path, expected):
-        snapshots.append(Path(path))
-        raise CloudError('Upload interrupted')
-    monkeypatch.setattr(provider, 'upload', fail)
-    report = SyncEngine(str(local), provider, state).run()
-    assert not report.ok
-    assert state.entries['main.tex'] == baseline
-    assert (root / 'main.tex').read_text() == 'initial'
-    assert all(not snapshot.exists() for snapshot in snapshots)

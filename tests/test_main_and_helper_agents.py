@@ -84,7 +84,7 @@ def test_the_bundled_auxiliary_skills_are_helpers_and_the_rest_are_not():
     roles = {s["name"]: skill_role(s) for s in discover_skills("")}
     for name in ("staged-reader", "elementary-ops", "log-table-condenser", "web-search"):
         assert roles[name] == HELPER_ROLE, name
-    for name in ("command-line", "humanize", "latex-assistant"):
+    for name in ("command-line", "humanize"):
         assert roles[name] == INSTRUCTIONS_ROLE, name
 
 

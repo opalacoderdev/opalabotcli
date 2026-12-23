@@ -20,7 +20,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 from opalabot import ollama_manager
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.project import ProjectStore
 
 
@@ -37,98 +36,6 @@ def _wait_until(predicate, timeout=5.0):
 # --------------------------------------------------------------------------- #
 # Endpoint gating
 # --------------------------------------------------------------------------- #
-
-@pytest.fixture()
-def api(tmp_path, monkeypatch):
-    """A server harness whose pre-fetch calls are recorded instead of executed."""
-    db_path = str(tmp_path / "projects.db")
-    store = ProjectStore(db_path=db_path)
-    monkeypatch.setattr("opalabot.config.DEFAULT_DB_PATH", db_path)
-
-    pulled = []
-    monkeypatch.setattr(
-        "opalabot.ollama_manager.pull_model_in_background",
-        lambda name, report=None: pulled.append(name) or True,
-    )
-
-    server = AsyncHTTPServer()
-    server.send_response = lambda _w, status, body, ctype="text/plain": None
-    return types.SimpleNamespace(store=store, server=server, pulled=pulled, tmp_path=tmp_path)
-
-
-async def _update(api, payload):
-    await api.server.route_api(
-        "POST",
-        "/api/opalabot/update-project",
-        {},
-        {},
-        json.dumps(payload).encode("utf-8"),
-        AsyncMock(),
-    )
-
-
-def _project(api, model):
-    project_dir = api.tmp_path / "project"
-    project_dir.mkdir(exist_ok=True)
-    return api.store.create(
-        name="myproj",
-        mode="plan",
-        model=model,
-        project_name="My Project",
-        project_path=str(project_dir),
-    )
-
-
-@pytest.mark.asyncio
-async def test_unrelated_update_does_not_prefetch(api):
-    """The bug: setting the main file re-downloaded the project's model."""
-    _project(api, "ollama/gemma4:latest")
-
-    await _update(api, {"project_name": "myproj", "main_file": "main.tex"})
-
-    assert api.pulled == []
-
-
-@pytest.mark.asyncio
-async def test_resending_the_same_model_does_not_prefetch(api):
-    """The settings dialog re-sends every field, including the unchanged model."""
-    _project(api, "ollama/gemma4:latest")
-
-    await _update(api, {
-        "project_name": "myproj",
-        "model": "ollama/gemma4:latest",
-        "description": "edited",
-    })
-
-    assert api.pulled == []
-
-
-@pytest.mark.asyncio
-async def test_changing_to_a_local_model_prefetches_it(api):
-    _project(api, "ollama/gemma4:latest")
-
-    await _update(api, {"project_name": "myproj", "model": "ollama/qwen3.5:8b"})
-
-    assert api.pulled == ["qwen3.5:8b"]
-
-
-@pytest.mark.asyncio
-async def test_clearing_the_model_does_not_prefetch(api):
-    _project(api, "ollama/gemma4:latest")
-
-    await _update(api, {"project_name": "myproj", "model": ""})
-
-    assert api.pulled == []
-
-
-@pytest.mark.asyncio
-async def test_cloud_and_non_ollama_models_are_never_prefetched(api):
-    _project(api, "")
-
-    await _update(api, {"project_name": "myproj", "model": "ollama/qwen3.5:cloud"})
-    await _update(api, {"project_name": "myproj", "model": "openai/gpt-5"})
-
-    assert api.pulled == []
 
 
 # --------------------------------------------------------------------------- #

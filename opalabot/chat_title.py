@@ -7,7 +7,7 @@ Supports two triggers:
    chat, which generates a fresh title from the full conversation so far.
 
 The generation runs through an ephemeral AgenticBlocks ``LLMAgentBlock`` that
-answers in **plain text** (same rationale as ``opalabot.translation`` and prompt
+answers in **plain text** (same rationale as prompt
 evolution: a JSON envelope adds a failure mode when the entire result is one
 short string). The project's ``user_prompt_prefix`` is deliberately **not**
 applied so standing chat instructions cannot leak into or override the title.
@@ -123,7 +123,7 @@ def format_conversation_for_title(
 
 def clean_generated_title(raw: str, *, max_chars: int = MAX_TITLE_CHARS) -> str:
     """Extract a single clean title line from the model's raw response."""
-    from opalabot.translation import strip_model_reasoning, strip_plain_text_wrapper
+    from opalabot.plain_text import strip_model_reasoning, strip_plain_text_wrapper
 
     answer = strip_model_reasoning(raw)
     if not answer and str(raw or "").strip():

@@ -105,7 +105,6 @@ async def run_subagent(project, task: str, label: str, model_choice: str, agent_
         agent_instructions_blocks,
     )
     from .prompt_profiles import get_profile
-    from .prompt_surface import tools_for_surface
     from .token_usage import attach_usage_tracking
     from .tools import get_subagent_tools, subagent_context
     from .agent_stdin import wrap_tool
@@ -114,7 +113,7 @@ async def run_subagent(project, task: str, label: str, model_choice: str, agent_
     model, kwargs, vision_params = _model_for(project, model_choice)
     vision = model_supports_vision(model, vision_params)
     profile = get_profile(model_prompt_profile(model))
-    tools = tools_for_surface([wrap_tool(tool) for tool in get_subagent_tools(vision=vision)])
+    tools = [wrap_tool(tool) for tool in get_subagent_tools(vision=vision)]
     project_path = getattr(project, "project_path", "") or os.getcwd()
     routed = _route(model, kwargs)
 

@@ -11,7 +11,7 @@ import tarfile
 
 import pytest
 
-from opalabot import document_exporter, external_tools, latex_compiler
+from opalabot import document_exporter, external_tools
 
 
 @pytest.fixture
@@ -80,10 +80,3 @@ def test_bundled_then_path_are_still_searched(home, tmp_path, monkeypatch):
     assert external_tools.find_tool("pandoc", [str(tmp_path / "missing")]) == "/usr/bin/pandoc"
 
 
-def test_tectonic_and_pandoc_lookups_see_user_installs(home):
-    (home / "bin").mkdir(parents=True)
-    (home / "bin" / "tectonic").write_text("")
-    (home / "bin" / "pandoc").write_text("")
-
-    assert latex_compiler.get_tectonic_path() == str(home / "bin" / "tectonic")
-    assert document_exporter.get_pandoc_path() == str(home / "bin" / "pandoc")

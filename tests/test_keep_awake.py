@@ -17,7 +17,6 @@ import pytest
 
 import opalabot.agent_stdin as stdin_mod
 from opalabot import keep_awake
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.keep_awake import SleepInhibitor, backend_for_platform
 
 
@@ -105,81 +104,3 @@ def test_every_platform_resolves_to_its_own_backend(platform, expected):
     assert backend_for_platform(platform).name == expected
 
 
-@pytest.mark.asyncio
-async def test_a_turn_holds_off_sleep_until_it_ends(monkeypatch):
-    """The hold is tied to the turn, not to the HTTP stream that started it."""
-    backend = FakeBackend()
-    monkeypatch.setattr(keep_awake, "inhibitor", SleepInhibitor(backend))
-
-    running = asyncio.Event()
-    finish = asyncio.Event()
-
-    async def a_turn(_data):
-        running.set()
-        await finish.wait()
-
-    monkeypatch.setattr(stdin_mod, "handle_run", a_turn)
-    monkeypatch.setattr(stdin_mod, "_persist_activity_event", lambda *_a, **_k: None)
-
-    server = AsyncHTTPServer()
-    server.local_session.trusted_request = lambda _headers: True
-    server.local_session.authenticated = lambda _headers: True
-
-    listener = await asyncio.start_server(server.handle_request, "127.0.0.1", 0)
-    port = listener.sockets[0].getsockname()[1]
-    try:
-        _reader, writer = await asyncio.open_connection("127.0.0.1", port)
-        body = json.dumps({"agent": "chat_orchestrator", "prompt": "hi"}).encode("utf-8")
-        writer.write(
-            b"POST /api/opalabot/run HTTP/1.1\r\nHost: 127.0.0.1\r\n"
-            b"Content-Type: application/json\r\n"
-            + f"Content-Length: {len(body)}\r\n\r\n".encode("utf-8") + body
-        )
-        await writer.drain()
-
-        await asyncio.wait_for(running.wait(), timeout=5)
-        assert keep_awake.inhibitor.active is True, "the machine may not sleep mid-turn"
-
-        # Losing the stream does not end the turn, so the hold stays.
-        writer.transport.abort()
-        await asyncio.sleep(0.2)
-        assert keep_awake.inhibitor.active is True
-
-        finish.set()
-        for _ in range(50):
-            if not keep_awake.inhibitor.active:
-                break
-            await asyncio.sleep(0.05)
-        assert keep_awake.inhibitor.active is False
-        assert backend.stops == 1
-    finally:
-        finish.set()
-        listener.close()
-        await listener.wait_closed()
-
-
-@pytest.mark.asyncio
-async def test_a_refused_turn_does_not_leak_a_hold(monkeypatch):
-    """A 409 starts no turn, so it must take no hold that nothing would release."""
-    backend = FakeBackend()
-    monkeypatch.setattr(keep_awake, "inhibitor", SleepInhibitor(backend))
-
-    async def must_not_run(_data):
-        raise AssertionError("a second turn must not start")
-
-    monkeypatch.setattr(stdin_mod, "handle_run", must_not_run)
-    server = AsyncHTTPServer()
-    server.send_response = lambda *_a, **_k: None
-    alive = asyncio.create_task(asyncio.Event().wait())
-    server.active_agent_task = alive
-    try:
-        await server.route_api(
-            "POST", "/api/opalabot/run", {}, {},
-            json.dumps({"agent": "chat_orchestrator", "prompt": "hi"}).encode("utf-8"),
-            AsyncMock(),
-        )
-    finally:
-        alive.cancel()
-
-    assert backend.starts == []
-    assert keep_awake.inhibitor.holders == 0

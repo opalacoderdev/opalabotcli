@@ -120,17 +120,3 @@ def _isolated_monitors(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(service, "spawn_detached", _record_spawn)
     monkeypatch.setattr(service, "daemon_running", lambda: False)
     return spawned
-
-
-@pytest.fixture(autouse=True)
-def _context_actions_follow_the_chat(monkeypatch):
-    """Read the context-menu model setting as unset in every test.
-
-    `opalabot.context_actions` reads `<opalabot home>/ui_settings.json` on every
-    translation, lookup and inline edit, so a machine whose real settings chose
-    a catalog model or Claude Code sent those tests to it. Tests of the setting
-    itself patch `_stored_value` again.
-    """
-    from opalabot import context_actions
-
-    monkeypatch.setattr(context_actions, "_stored_value", lambda: None)

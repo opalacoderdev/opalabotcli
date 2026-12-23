@@ -1906,98 +1906,7 @@ from opalabot.project import ProjectStore, ProjectData
 from opalabot.memgpt_runtime import build_chat_orchestrator
 from agenticblocks.blocks.llm.agent import AgentInput, LLMAgentBlock
 
-# Import all tools
-from opalabot.tools import (
-    read_file as raw_read_file_base,
-    write_file,
-    run_command,
-    run_python_script,
-    run_interactive_command,
-    compile_latex,
-    search_code,
-    ask_question,
-    ask_human,
-    get_project_overview,
-    write_content_pos,
-    replace_content_range,
-    edit_file,
-    read_content_pos,
-    set_project_context,
-    web_search,
-    analyze_image,
-    generate_image,
-    get_editor_state,
-)
-
-# Global map of available tools by name
-ALL_TOOLS_MAP = {
-    "read_file": raw_read_file_base,
-    "write_file": write_file,
-    "run_command": run_command,
-    "run_python_script": run_python_script,
-    "run_interactive_command": run_interactive_command,
-    "compile_latex": compile_latex,
-    "search_code": search_code,
-    "ask_question": ask_question,
-    "ask_human": ask_human,
-    "get_project_overview": get_project_overview,
-    "write_content_pos": write_content_pos,
-    "replace_content_range": replace_content_range,
-    "edit_file": edit_file,
-    "read_content_pos": read_content_pos,
-    "web_search": web_search,
-    "analyze_image": analyze_image,
-    "generate_image": generate_image,
-    "get_editor_state": get_editor_state,
-}
-
-def stage_editor_state(project_path: str, data: dict) -> dict:
-    """Persist what the IDE reported about its editor, for get_editor_state.
-
-    The front-end sends the editor snapshot with every run; staging it to
-    `<project>/.opalabot/_editor_state.json` is what lets a safe tool answer
-    "what is the user looking at?" without the agent touching the GUI.
-
-    Returns the staged dict (also on write failure, so callers see what was
-    intended).
-    """
-    from opalabot.tools import editor_state_path
-
-    state_file = editor_state_path(project_path)
-    editor_state = {
-        "current_file": data.get("current_file", ""),
-        "editor_content": data.get("editor_content", ""),
-        "selected_text": data.get("selected_text", ""),
-        # The tab the buffer and selection belong to. open_file/close_file move
-        # `current_file` during the turn; this one stays (tools.get_editor_state).
-        "editor_content_file": data.get("current_file", ""),
-    }
-    # Not every caller tracks the tab list: the inline editor posts only the file
-    # it is editing. An absent "open_files" means "this caller does not know",
-    # not "no tabs are open", so the previously staged list is carried forward
-    # instead of being replaced by an empty one that get_editor_state would then
-    # report as fact.
-    open_files = data.get("open_files")
-    if open_files is None:
-        try:
-            with open(state_file, "r", encoding="utf-8") as f:
-                open_files = (json.load(f) or {}).get("open_files") or []
-        except (OSError, ValueError):
-            open_files = []
-    editor_state["open_files"] = [str(p) for p in open_files if str(p).strip()]
-    # With the editor split, the file the other pane shows. Only the desktop
-    # editor reports it; any other caller leaves it out (no split to report).
-    split_file = str(data.get("split_file") or "").strip()
-    if split_file:
-        editor_state["split_file"] = split_file
-
-    try:
-        os.makedirs(os.path.dirname(state_file), exist_ok=True)
-        with open(state_file, "w", encoding="utf-8") as f:
-            json.dump(editor_state, f, indent=2, ensure_ascii=False)
-    except Exception as e:
-        print(f"Warning: Failed to save editor state: {e}", file=sys.stderr)
-    return editor_state
+from opalabot.tools import ask_human, set_project_context
 
 
 # State for persistent session
@@ -2796,9 +2705,6 @@ async def _handle_run(data: dict):
                 agent=agent_type,
             )
 
-    if current_project and current_project.project_path:
-        stage_editor_state(current_project.project_path, data)
-    
 
     # Build agent
     agent = None
@@ -2826,169 +2732,12 @@ async def _handle_run(data: dict):
             _agent_params = get_project_agent_params()
             agent.max_heartbeats = int(_agent_params.get("max_heartbeats", get_agent_max_heartbeats("memgpt", 50)))
     else:
-        # Custom LLMAgentBlock
-        if not system_prompt:
-            print_event("error", {"message": "system_prompt is required for custom agent"})
-            return
-            
-        # >> LOAD CONTEXTUAL SKILL START <<
-        if current_project and current_project.project_path:
-            current_file = data.get("current_file", "")
-            ext = ""
-            if current_file:
-                _, ext = os.path.splitext(current_file)
-                ext = ext.lstrip('.').lower()
-            
-            contextual_dir = os.path.join(current_project.project_path, ".opalabot", "contextual")
-            
-            target_skill = os.path.join(contextual_dir, f"contextual_skill_{ext}.skill")
-            generic_skill = os.path.join(contextual_dir, "contextual_skill_.skill")
-            
-            if not os.path.exists(target_skill) or not ext:
-                target_skill = generic_skill
-                
-            try:
-                if os.path.exists(target_skill):
-                    with open(target_skill, "r", encoding="utf-8") as f:
-                        skill_content = f.read().strip()
-                    if skill_content:
-                        system_prompt += "\n\n# Contextual Instructions:\n" + skill_content
-            except Exception as e:
-                print(f"Warning: Failed to load contextual skill: {e}", file=sys.stderr)
-        # >> LOAD CONTEXTUAL SKILL END <<
-        if agent_type == "inline_editor":
-            system_prompt += (
-                "\n\n# Inline Output Contract\n"
-                "The response format specified by the original system prompt is authoritative. "
-                "Contextual instructions guide only the generated source content and must not "
-                "change the required response wrapper or add analysis."
-            )
-
-        
-        # Resolve tools
-        tools_list = []
-        if requested_tools:
-            if requested_tools == "all":
-                tools_list = [wrap_tool(t) for t in ALL_TOOLS_MAP.values()]
-            else:
-                for tname in requested_tools:
-                    if tname in ALL_TOOLS_MAP:
-                        tools_list.append(wrap_tool(ALL_TOOLS_MAP[tname]))
-                    else:
-                        print_event("error", {"message": f"Tool '{tname}' not found"})
-        
-        # The inline editor is a context-menu action: the context-menu model
-        # setting decides which model answers (opalabot.context_actions).
-        context_route = None
-        if agent_type == "inline_editor":
-            from opalabot.context_actions import (
-                ContextActionError,
-                build_claude_code_agent,
-                resolve_route,
-            )
-            try:
-                context_route = resolve_route(model)
-                if context_route.kind == "claude_code":
-                    if tools_list:
-                        raise ContextActionError(
-                            "The inline editor cannot pass OpalaBot tools to the Claude Code CLI."
-                        )
-                    agent = build_claude_code_agent(
-                        context_route,
-                        name=agent_type,
-                        system_prompt=system_prompt,
-                    )
-            except ContextActionError as exc:
-                print_event("error", {"agent": agent_type, "message": str(exc)})
-                print_event("agent_finished", {"agent": agent_type})
-                return
-
-        if agent is None:
-            model_params = data.get("model_params") or {}
-            if context_route is not None and not context_route.follows_chat:
-                # The chat's parameters were chosen for the chat's model; a
-                # different model runs with its own catalog parameters.
-                model_params = {}
-            model_kwargs = {}
-            if model_params.get("max_tokens") is not None:
-                model_kwargs["max_tokens"] = int(model_params["max_tokens"])
-            if model_params.get("num_ctx") is not None:
-                model_kwargs["num_ctx"] = int(model_params["num_ctx"])
-            if model_params.get("temperature") is not None:
-                model_kwargs["temperature"] = float(model_params["temperature"])
-            if model_params.get("reasoning_effort"):
-                model_kwargs["reasoning_effort"] = model_params["reasoning_effort"]
-        
-            # `think` is deliberately absent here. It is resolved from the selected
-            # model's catalog entry by `get_agent_llm_kwargs` below
-            # (config.resolve_think_request), which is also where a configured
-            # reasoning effort becomes the level sent to the provider. Hardcoding
-            # `True` at this layer overrode that resolution -- these kwargs are
-            # merged *over* the resolved ones -- so every custom agent asked for
-            # full thinking no matter what the catalog said. The resolved value
-            # still gates the Thinking panel (`publish_reasoning`), and
-            # `_apply_model_thinking_capability` still drops it for a model that
-            # does not declare support.
-            # Inline editing applies a single final replacement. It must never expose
-            # partial model output, regardless of a global streaming default.
-            model_kwargs["stream"] = False if agent_type == "inline_editor" else bool(model_params.get("stream", True))
-
-            agent_kwargs = {}
-            if model_params.get("max_iterations") is not None:
-                agent_kwargs["max_iterations"] = int(model_params["max_iterations"])
-            if model_params.get("max_tool_calls") is not None:
-                agent_kwargs["max_tool_calls"] = int(model_params["max_tool_calls"])
-
-            from opalabot.config import (
-                NO_MODEL_CONFIGURED_HINT,
-                NoModelConfigured,
-                resolve_model_route,
-                resolve_agent_model,
-                get_agent_llm_kwargs,
-                normalize_ollama_api_base_for_litellm,
-                sanitize_litellm_kwargs_for_model,
-            )
-
-            _agent_name = agent_type or "custom_agent"
-            if context_route is not None and not context_route.follows_chat:
-                # Chosen explicitly in Settings.
-                _model = context_route.model
-            else:
-                # The chat's model; agents.yaml only when none is set, announced.
-                _model = str(model or "").strip() or resolve_agent_model(
-                    _agent_name, purpose=f"the '{_agent_name}' agent"
-                )
-            if not _model:
-                raise NoModelConfigured(
-                    f"The '{_agent_name}' agent needs a model, and none is set. "
-                    + NO_MODEL_CONFIGURED_HINT
-                )
-        
-            # Merge global kwargs so we get the cloud API base and keys
-            # The model that will actually run is `_model`, so its own catalog entry
-            # is the one whose parameters (and credentials) must be resolved -- the
-            # role's default model may be a different entry entirely.
-            _global_kwargs = get_agent_llm_kwargs(_agent_name, model_override=_model)
-            _global_kwargs.update(model_kwargs)
-            _global_kwargs = _apply_model_thinking_capability(_model, _global_kwargs)
-            _model = resolve_model_route(_model, _global_kwargs)
-            model_kwargs = sanitize_litellm_kwargs_for_model(_model, _global_kwargs)
-            if model_kwargs.get("api_base"):
-                model_kwargs["api_base"] = normalize_ollama_api_base_for_litellm(
-                    _model,
-                    model_kwargs["api_base"],
-                )
-
-            if _agent_name == "worker":
-                agent_kwargs["use_shared_router"] = False
-            agent = LLMAgentBlock(
-                name=agent_type or "custom_agent",
-                system_prompt=system_prompt,
-                model=_model,
-                tools=tools_list,
-                model_kwargs=model_kwargs,
-                **agent_kwargs
-            )
+        # Only the chat orchestrator runs turns here. The custom agents the
+        # desktop app ran through this function (inline editor, ad-hoc agents)
+        # left with it; refusing an unknown type beats running some other agent.
+        print_event("error", {"agent": agent_type, "message": f"Unknown agent type: {agent_type!r}."})
+        print_event("agent_finished", {"agent": agent_type})
+        return
     from opalabot.litellm_compat import wrap_agent_litellm_compat
     agent.user_prompt_prefix = getattr(current_project, "user_prompt_prefix", "")
     # The LiteLLM compatibility layer and the per-request usage hook wrap the
@@ -3183,45 +2932,41 @@ async def _handle_run(data: dict):
                 pass
         print_event(COMPACTION_STREAM_EVENT, {"agent": agent_type, **payload})
 
-    # Inline editing has a final-response-only transport contract. Do not bind
-    # callbacks that could emit intermediate model content.
-    if agent_type != "inline_editor":
-        if hasattr(agent, "on_thinking"):
-            agent.on_thinking = _on_thinking
-        elif hasattr(agent, "agent") and hasattr(agent.agent, "on_thinking"):
-            agent.agent.on_thinking = _on_thinking
+    if hasattr(agent, "on_thinking"):
+        agent.on_thinking = _on_thinking
+    elif hasattr(agent, "agent") and hasattr(agent.agent, "on_thinking"):
+        agent.agent.on_thinking = _on_thinking
 
-        if hasattr(agent, "on_chunk"):
-            agent.on_chunk = _on_chunk
-        elif hasattr(agent, "agent") and hasattr(agent.agent, "on_chunk"):
-            agent.agent.on_chunk = _on_chunk
+    if hasattr(agent, "on_chunk"):
+        agent.on_chunk = _on_chunk
+    elif hasattr(agent, "agent") and hasattr(agent.agent, "on_chunk"):
+        agent.agent.on_chunk = _on_chunk
 
-        if hasattr(agent, "on_iteration"):
-            agent.on_iteration = _on_iteration
-        elif hasattr(agent, "agent") and hasattr(agent.agent, "on_iteration"):
-            agent.agent.on_iteration = _on_iteration
+    if hasattr(agent, "on_iteration"):
+        agent.on_iteration = _on_iteration
+    elif hasattr(agent, "agent") and hasattr(agent.agent, "on_iteration"):
+        agent.agent.on_iteration = _on_iteration
 
-        if hasattr(agent, "on_unknown_tool"):
-            agent.on_unknown_tool = _on_unknown_tool
-        elif hasattr(agent, "agent") and hasattr(agent.agent, "on_unknown_tool"):
-            agent.agent.on_unknown_tool = _on_unknown_tool
+    if hasattr(agent, "on_unknown_tool"):
+        agent.on_unknown_tool = _on_unknown_tool
+    elif hasattr(agent, "agent") and hasattr(agent.agent, "on_unknown_tool"):
+        agent.agent.on_unknown_tool = _on_unknown_tool
 
-        if hasattr(agent, "on_response_wait"):
-            agent.on_response_wait = _on_response_wait
-        elif hasattr(agent, "agent") and hasattr(agent.agent, "on_response_wait"):
-            agent.agent.on_response_wait = _on_response_wait
+    if hasattr(agent, "on_response_wait"):
+        agent.on_response_wait = _on_response_wait
+    elif hasattr(agent, "agent") and hasattr(agent.agent, "on_response_wait"):
+        agent.agent.on_response_wait = _on_response_wait
 
-        if agent_type in ("orchestrator", "chat_orchestrator") and hasattr(agent, "on_compaction"):
-            agent.on_compaction = _on_compaction
-            if hasattr(agent, "on_compacted_context") and current_project is not None:
-                # PreCompact/PostCompact hooks and the restored files, exactly
-                # as /compact does (opalabot/compaction.py).
-                from opalabot.compaction import attach_compaction_extensions
+    if agent_type in ("orchestrator", "chat_orchestrator") and hasattr(agent, "on_compaction"):
+        agent.on_compaction = _on_compaction
+        if hasattr(agent, "on_compacted_context") and current_project is not None:
+            # PreCompact/PostCompact hooks and the restored files, exactly
+            # as /compact does (opalabot/compaction.py).
+            from opalabot.compaction import attach_compaction_extensions
 
-                attach_compaction_extensions(agent, current_project)
+            attach_compaction_extensions(agent, current_project)
 
-    if agent_type != "inline_editor":
-        print_event("agent_started", {"agent": agent_type, "model": agent.model})
+    print_event("agent_started", {"agent": agent_type, "model": agent.model})
 
     if agent_type == "chat_orchestrator":
         # The live agent panel (PROJECT_DESIGN 2.35) starts every turn empty,
@@ -3577,8 +3322,7 @@ async def _handle_run(data: dict):
         if checkpoint_cancelled_during_cleanup:
             raise asyncio.CancelledError
 
-    if agent_type != "inline_editor":
-        print_event("agent_finished", {})
+    print_event("agent_finished", {})
 
 async def handle_list_projects(data: dict):
     db_path = data.get("db") or DEFAULT_DB_PATH

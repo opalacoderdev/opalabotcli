@@ -19,7 +19,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.project import (
     CHAT_REASONING_EFFORTS,
     NEW_CHAT_REASONING_EFFORT,
@@ -259,98 +258,6 @@ def test_a_worker_model_that_does_not_reason_is_sent_no_effort(store, tmp_path, 
 
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────
-
-
-@pytest.fixture
-def api(store, monkeypatch):
-    monkeypatch.setattr("opalabot.config.DEFAULT_DB_PATH", store.db_path)
-    server = AsyncHTTPServer()
-    responses = []
-    server.send_response = lambda _w, status, body, ctype="text/plain": responses.append(
-        (status, json.loads(body.decode("utf-8")))
-    )
-
-    async def post(payload):
-        await server.route_api(
-            "POST", "/api/chat/reasoning-effort", {}, {},
-            json.dumps(payload).encode("utf-8"), AsyncMock(),
-        )
-        return responses[-1]
-
-    async def chat_list():
-        await server.route_api(
-            "GET", "/api/chat/list", {"project_name": ["myproj"]}, {}, b"", AsyncMock(),
-        )
-        return responses[-1]
-
-    return post, chat_list
-
-
-def test_the_endpoint_stores_the_effort_and_the_chat_list_reports_it(store, api):
-    post, chat_list = api
-
-    status, body = asyncio.run(post(
-        {"project_name": "myproj", "chat_id": "second", "reasoning_effort": "high"}
-    ))
-    assert (status, body) == (200, {"status": "ok", "chat_id": "second", "reasoning_effort": "high"})
-    assert store.get_chat_reasoning_effort("myproj", "second") == "high"
-
-    status, body = asyncio.run(chat_list())
-    assert status == 200
-    assert body["chats"] == [
-        {"id": "second", "name": "Second Chat", "reasoning_effort": "high", "model": "", "worker_model": "", "auto_title_pending": False},
-        {"id": "first", "name": "First Chat", "reasoning_effort": "", "model": "", "worker_model": "", "auto_title_pending": False},
-    ]
-
-
-def test_the_create_endpoint_reports_the_effort_a_new_chat_starts_with(store, monkeypatch):
-    monkeypatch.setattr("opalabot.config.DEFAULT_DB_PATH", store.db_path)
-    server = AsyncHTTPServer()
-    responses = []
-    server.send_response = lambda _w, status, body, ctype="text/plain": responses.append(
-        (status, json.loads(body.decode("utf-8")))
-    )
-
-    asyncio.run(server.route_api(
-        "POST", "/api/chat/create", {}, {},
-        json.dumps({"project_name": "myproj", "chat_name": "Third"}).encode("utf-8"), AsyncMock(),
-    ))
-
-    status, body = responses[-1]
-    assert status == 200
-    assert (body["name"], body["reasoning_effort"]) == ("Third", "low")
-    assert store.get_chat_reasoning_effort("myproj", body["id"]) == "low"
-
-
-def test_the_endpoint_clears_the_effort_with_an_empty_value(store, api):
-    post, _chat_list = api
-    store.set_chat_reasoning_effort("myproj", "second", "high")
-
-    status, body = asyncio.run(post(
-        {"project_name": "myproj", "chat_id": "second", "reasoning_effort": ""}
-    ))
-
-    assert (status, body["reasoning_effort"]) == (200, "")
-    assert store.get_chat_reasoning_effort("myproj", "second") == ""
-
-
-@pytest.mark.parametrize(
-    "payload, expected_status",
-    [
-        ({"project_name": "myproj", "chat_id": "second", "reasoning_effort": "extreme"}, 400),
-        ({"project_name": "myproj", "chat_id": "second"}, 400),
-        ({"project_name": "myproj", "reasoning_effort": "low"}, 400),
-        ({"project_name": "myproj", "chat_id": "gone", "reasoning_effort": "low"}, 404),
-    ],
-)
-def test_the_endpoint_refuses_what_it_cannot_store(store, api, payload, expected_status):
-    post, _chat_list = api
-
-    status, body = asyncio.run(post(payload))
-
-    assert status == expected_status
-    assert body["error"]
-    assert store.list_chat_reasoning_efforts("myproj") == {}
 
 
 # ── Command-line interface ───────────────────────────────────────────────────

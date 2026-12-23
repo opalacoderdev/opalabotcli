@@ -14,7 +14,6 @@ from unittest.mock import AsyncMock
 import pytest
 
 from opalabot import models_store
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.project import ChatNotFoundError, ProjectStore, resolve_chat_models
 
 
@@ -318,63 +317,6 @@ def test_a_turn_with_no_model_anywhere_fails_fast(store, catalog, monkeypatch):
 # ── HTTP ─────────────────────────────────────────────────────────────────────
 
 
-@pytest.fixture
-def api(store, monkeypatch):
-    monkeypatch.setattr("opalabot.config.DEFAULT_DB_PATH", store.db_path)
-    monkeypatch.setattr("opalabot.ollama_manager.pull_model_in_background", lambda *_a: None)
-    server = AsyncHTTPServer()
-    responses = []
-    server.send_response = lambda _w, status, body, ctype="text/plain": responses.append(
-        (status, json.loads(body.decode("utf-8")))
-    )
-
-    def call(method, path, payload=None, query=None):
-        responses.clear()
-        asyncio.run(server.route_api(
-            method, path, query or {}, {},
-            json.dumps(payload or {}).encode("utf-8"), AsyncMock(),
-        ))
-        return responses[-1]
-
-    return call
-
-
-def test_the_chat_model_endpoint_stores_and_the_list_reports_it(api, store):
-    status, body = api("POST", "/api/chat/model", {
-        "project_name": "p", "chat_id": "c1", "role": "model", "model": "ollama/chat",
-    })
-    assert (status, body) == (200, {"status": "ok", "chat_id": "c1", "role": "model", "model": "ollama/chat"})
-
-    status, body = api("GET", "/api/chat/list", query={"project_name": ["p"]})
-    assert status == 200
-    by_id = {chat["id"]: chat for chat in body["chats"]}
-    assert by_id["c1"]["model"] == "ollama/chat"
-    assert by_id["c2"]["model"] == ""
-
-
-@pytest.mark.parametrize("payload, status", [
-    ({"project_name": "p", "chat_id": "c1", "role": "model"}, 400),
-    ({"project_name": "p", "chat_id": "c1", "role": "model", "model": "ollama/unknown"}, 400),
-    ({"project_name": "p", "chat_id": "c1", "role": "bogus", "model": "ollama/chat"}, 400),
-    ({"project_name": "p", "chat_id": "gone", "role": "model", "model": "ollama/chat"}, 404),
-])
-def test_the_chat_model_endpoint_refuses_bad_requests(api, payload, status):
-    assert api("POST", "/api/chat/model", payload)[0] == status
-
-
-def test_the_default_endpoint_marks_the_global_default(api, catalog):
-    status, body = api("POST", "/api/settings/models/default", {"id": "ollama/project"})
-    assert status == 200 and body["model"]["id"] == "ollama/project"
-    assert catalog.get_default_model_id() == "ollama/project"
-
-    assert api("POST", "/api/settings/models/default", {"id": "ollama/unknown"})[0] == 400
-    assert catalog.get_default_model_id() == "ollama/project"
-
-    status, body = api("GET", "/api/settings/models")
-    assert status == 200
-    assert {m["id"]: m["is_default"] for m in body["models"]}["ollama/project"] is True
-
-
 # ── A model picked before the chat exists ────────────────────────────────────
 #
 # A project may have no chat until the first message creates one, and a chat's
@@ -400,32 +342,3 @@ def test_creating_a_chat_with_an_unknown_model_leaves_no_chat(store):
     assert "c3" not in store.list_chat_models("p")
 
 
-def test_the_create_endpoint_stores_the_models_picked_before_the_chat(api, store):
-    status, body = api("POST", "/api/chat/create", {
-        "project_name": "p", "chat_name": "New Chat",
-        "model": "ollama/chat", "worker_model": "ollama/worker",
-    })
-
-    assert status == 200
-    assert (body["model"], body["worker_model"]) == ("ollama/chat", "ollama/worker")
-    assert store.list_chat_models("p")[body["id"]] == {
-        "model": "ollama/chat", "worker_model": "ollama/worker",
-    }
-
-
-def test_the_create_endpoint_without_models_follows_the_default(api, store):
-    status, body = api("POST", "/api/chat/create", {"project_name": "p", "chat_name": "New Chat"})
-
-    assert status == 200
-    assert (body["model"], body["worker_model"]) == ("", "")
-    assert store.load("p", chat_id=body["id"]).active_model == "ollama/global"
-
-
-def test_the_create_endpoint_refuses_an_unknown_model(api, store):
-    before = set(store.list_chat_models("p"))
-    status, body = api("POST", "/api/chat/create", {
-        "project_name": "p", "chat_name": "New Chat", "model": "ollama/unknown",
-    })
-
-    assert status == 400 and "not in the model catalog" in body["error"]
-    assert set(store.list_chat_models("p")) == before

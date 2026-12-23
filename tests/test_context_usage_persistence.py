@@ -288,25 +288,6 @@ def test_rendering_the_system_prompt_does_not_rescope_the_global_tools(tmp_path)
     assert tools.get_project_path() == before
 
 
-@pytest.mark.asyncio
-async def test_a_real_measurement_wins_over_the_derived_count(tmp_path, monkeypatch):
-    """Ranking: provider measurement first, derived count only as the last resort."""
-    from opalabot.ide_server import _chat_context_usage
-
-    store, project = _store_with_project(tmp_path)
-    chat_id = project.current_chat_id
-    store.save_chat_agent_state("proj", chat_id, {
-        "internal_history": [{"role": "user", "content": "hello " + ("z " * 2000)}],
-        "recursive_summary": "",
-    })
-    store.save_chat_context_usage("proj", chat_id, {"prompt_tokens": 12_345})
-
-    record = await _chat_context_usage(store, project, chat_id)
-
-    assert record["prompt_tokens"] == 12_345
-    assert "source" not in record
-
-
 def test_a_turn_without_a_measurement_keeps_the_previous_one(tmp_path, monkeypatch):
     from opalabot import agent_stdin
 
@@ -340,88 +321,6 @@ def _catalog_windows(monkeypatch, windows: dict):
 
     monkeypatch.setattr(config, "model_num_ctx", lambda model: windows.get(str(model or "")))
     monkeypatch.setattr(config, "auto_num_ctx", lambda *a, **k: (None, "unknown"))
-
-
-@pytest.mark.asyncio
-async def test_a_measurement_stored_without_a_window_reports_the_chats_window(tmp_path, monkeypatch):
-    """Issue #2: reopening such a chat drew "used / ?" until the next message.
-
-    Half of the measurements in a real database carried no ``context_window``,
-    and the panel takes a measurement's window over every other source, so it
-    reported the window as unknown although the chat's model has one.
-    """
-    from opalabot.ide_server import _chat_context_usage
-
-    _catalog_windows(monkeypatch, {"fake/model": 128_000})
-    store, project = _store_with_project(tmp_path)
-    chat_id = project.current_chat_id
-    store.save_chat_context_usage("proj", chat_id, {"prompt_tokens": 28_009})
-
-    record = await _chat_context_usage(store, project, chat_id)
-
-    assert record["prompt_tokens"] == 28_009
-    assert record["context_window"] == 128_000
-
-
-@pytest.mark.asyncio
-async def test_a_changed_model_replaces_the_window_the_measurement_was_taken_in(tmp_path, monkeypatch):
-    """Issue #2: a chat moved from an 8K model to a 1M one still drew 8K."""
-    from opalabot.ide_server import _chat_context_usage
-
-    _catalog_windows(monkeypatch, {"fake/model": 8_192, "fake/big": 1_000_000})
-    store, project = _store_with_project(tmp_path)
-    chat_id = project.current_chat_id
-    store.save_chat_context_usage("proj", chat_id, {
-        "prompt_tokens": 2_473, "context_window": 8_192,
-    })
-    monkeypatch.setattr("opalabot.project._validated_chat_model", lambda role, model: str(model or ""))
-    store.set_chat_model("proj", chat_id, "model", "fake/big")
-    project = store.load("proj", chat_id=chat_id)
-
-    record = await _chat_context_usage(store, project, chat_id)
-
-    # The tokens are still the last measurement; only the window moved.
-    assert record["prompt_tokens"] == 2_473
-    assert record["context_window"] == 1_000_000
-
-
-@pytest.mark.asyncio
-async def test_an_edited_project_window_replaces_the_stored_one(tmp_path, monkeypatch):
-    from opalabot.ide_server import _chat_context_usage
-
-    _catalog_windows(monkeypatch, {"fake/model": 8_192})
-    store, project = _store_with_project(tmp_path)
-    chat_id = project.current_chat_id
-    store.save_chat_context_usage("proj", chat_id, {
-        "prompt_tokens": 5_000, "context_window": 8_192,
-    })
-    project.model_params = {**(project.model_params or {}), "num_ctx": 32_768}
-
-    record = await _chat_context_usage(store, project, chat_id)
-
-    assert record["context_window"] == 32_768
-
-
-@pytest.mark.asyncio
-async def test_a_window_that_is_unknown_now_is_not_replaced_by_the_stored_one(tmp_path, monkeypatch):
-    """A model on "Auto" whose provider reported nothing has no window.
-
-    Keeping the previous model's window would draw a limit that no longer
-    exists, which is the "invented window" the indicator must never show.
-    """
-    from opalabot.ide_server import _chat_context_usage
-
-    _catalog_windows(monkeypatch, {})
-    store, project = _store_with_project(tmp_path)
-    chat_id = project.current_chat_id
-    store.save_chat_context_usage("proj", chat_id, {
-        "prompt_tokens": 5_000, "context_window": 8_192,
-    })
-
-    record = await _chat_context_usage(store, project, chat_id)
-
-    assert record["prompt_tokens"] == 5_000
-    assert "context_window" not in record
 
 
 def test_the_chat_window_follows_the_agent_window_override(tmp_path, monkeypatch):

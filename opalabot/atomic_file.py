@@ -24,9 +24,8 @@ def write_text_atomic(path: str, text: str, *, mode: int | None = None) -> None:
     *mode* sets the file's permissions. Without it an existing file keeps its
     own, and a new one gets what `open()` would have given it.
     """
-    # Imported here: the cloud package costs ~80 ms to import, and settings are
-    # written by front-ends that never sync anything.
-    from .cloud.atomic import discard_file, replace_file
+    # Looked up at call time so a test can replace the module's functions.
+    from .file_replace import discard_file, replace_file
 
     target = os.path.realpath(path)
     directory = os.path.dirname(target) or "."

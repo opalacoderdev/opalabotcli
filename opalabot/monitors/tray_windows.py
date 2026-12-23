@@ -36,7 +36,7 @@ def toolkit_available() -> tuple[bool, str]:
         found = False
     if found:
         return True, ""
-    return False, "pythonnet is not installed (it comes with the desktop app's 'gui' extra)."
+    return False, "pythonnet is not installed (it comes with the 'tray' extra: pip install 'opalabot[tray]')."
 
 
 def _load_dotnet():

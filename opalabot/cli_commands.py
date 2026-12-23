@@ -250,7 +250,6 @@ COMMAND_GROUPS: dict[str, tuple[str, ...]] = {
     "help_group_skills": ("/skills", "/lsskills", "/addskill", "/rmskill",
                           "/list_assets", "/load_asset"),
     "help_group_vcs": ("/commit", "/undo", "/checkpoints", "/restoreckp", "/removechk"),
-    "help_group_build": ("/compile",),
     "help_group_monitors": ("/monitors",),
     "help_group_connectors": ("/connectors",),
 }
@@ -672,7 +671,7 @@ _CATALOG_ACTIONS = ("list", "show", "add", "set", "remove")
     "/models",
     usage="[list | show <id> | add key=value... | set <id> key=value... | remove <id>]",
     description="Show the models this project uses, or manage the model catalog",
-    details='A usable model is two records: a provider connection holding the\ncredentials (/providers), and a catalog entry naming a model under it.\n\nExamples:\n  /models                                  what this project runs on\n  /models list                             every model in the catalog\n  /models show ollama/gemma4:26b           one entry in full\n  /models add name=gemma4:26b connection=ollama-gil num_ctx=65000 supports_thinking=true\n  /models add name=gpt-4o-mini connection=openai temperature=0.3\n  /models set ollama/gemma4:26b profile=concise features=web,read,write\n  /models remove ollama/gemma4:26b\n\nThen point the project at it with /set-main-model <id>.\n\nFields: name, connection (=connection_id), id, num_ctx (=context),\n  supports_thinking (=thinking), requires_single_system_message,\n  prompt_profile (=profile: detailed|concise), prompt_features (=features:\n  comma-separated web, memory, read, write, commands, latex, documents,\n  images, skills, agents, ide, monitors, connectors, catalog, ask, or none),\n  orchestrator_policy (=policy: direct|delegate), temperature, max_tokens, seed, top_p, top_k, min_p,\n  frequency_penalty, presence_penalty, repetition_penalty, reasoning_effort,\n  supported_reasoning_efforts (=efforts: comma-separated levels of low,\n  medium, high, xhigh, max that the provider accepts; none clears),\n  supports_image_generation, image_route, supports_speech_synthesis, speech_route.\n\nAny other field is refused, so a typo cannot become an invisible setting.\nA parameter you do want sent to the provider is written extra.<name>=<value>,\nfor example extra.keep_alive=30m. Quote values with spaces.',
+    details='A usable model is two records: a provider connection holding the\ncredentials (/providers), and a catalog entry naming a model under it.\n\nExamples:\n  /models                                  what this project runs on\n  /models list                             every model in the catalog\n  /models show ollama/gemma4:26b           one entry in full\n  /models add name=gemma4:26b connection=ollama-gil num_ctx=65000 supports_thinking=true\n  /models add name=gpt-4o-mini connection=openai temperature=0.3\n  /models set ollama/gemma4:26b profile=concise features=web,read,write\n  /models remove ollama/gemma4:26b\n\nThen point the project at it with /set-main-model <id>.\n\nFields: name, connection (=connection_id), id, num_ctx (=context),\n  supports_thinking (=thinking), requires_single_system_message,\n  prompt_profile (=profile: detailed|concise), prompt_features (=features:\n  comma-separated web, memory, read, write, commands, documents,\n  images, skills, agents, monitors, connectors, catalog, ask, or none),\n  orchestrator_policy (=policy: direct|delegate), temperature, max_tokens, seed, top_p, top_k, min_p,\n  frequency_penalty, presence_penalty, repetition_penalty, reasoning_effort,\n  supported_reasoning_efforts (=efforts: comma-separated levels of low,\n  medium, high, xhigh, max that the provider accepts; none clears),\n  supports_image_generation, image_route, supports_speech_synthesis, speech_route.\n\nAny other field is refused, so a typo cannot become an invisible setting.\nA parameter you do want sent to the provider is written extra.<name>=<value>,\nfor example extra.keep_alive=30m. Quote values with spaces.',
 )
 async def cmd_models(state: REPLState, _args: list[str]) -> None:
     # With a subcommand this is the catalog (opalabot/cli_catalog.py); bare, it
@@ -1669,49 +1668,6 @@ async def cmd_thoughts(state: REPLState, args: list[str]) -> str | None:
                     cli_only=True)
 async def cmd_tools(state: REPLState, args: list[str]) -> str | None:
     return _toggle(state, args, "show_tools", "cli_feature_tools")
-
-
-@_registry.register("/compile", usage="[file.tex]",
-                    description="Compile the project with Tectonic and report the result",
-                    cli_only=True)
-async def cmd_compile(state: REPLState, args: list[str]) -> str | None:
-    import os
-
-    from .latex_compiler import compile_latex, guess_main_file
-
-    project_dir = state.project.project_path
-    target = args[0].strip() if args else (
-        state.project.main_file or guess_main_file(project_dir)
-    )
-    if not target:
-        T.error("No .tex file found in the project. Pass one: /compile <file.tex>")
-        return "continue"
-    path = target if os.path.isabs(target) else os.path.join(project_dir, target)
-    if not os.path.exists(path):
-        T.error(f"File not found: {path}")
-        return "continue"
-
-    with open(path, "r", encoding="utf-8", errors="replace") as handle:
-        content = handle.read()
-
-    with T.spinner(f"Compiling {os.path.basename(path)}..."):
-        result = await asyncio.to_thread(
-            compile_latex,
-            content,
-            file_path=path,
-            main_file=os.path.basename(path),
-            project_dir=project_dir,
-            include_pdf_base64=False,
-        )
-
-    if result.get("success"):
-        T.success(f"PDF written to {result.get('pdf_path') or '(unknown path)'}")
-    else:
-        T.error("Compilation failed.")
-        log = str(result.get("log") or "").strip()
-        if log:
-            T.console.print(f"[dim]{_escape(log[-2000:])}[/dim]")
-    return "continue"
 
 
 #: The `opalabot monitors` subcommands that make sense inside the REPL. The

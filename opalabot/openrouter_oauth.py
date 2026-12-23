@@ -11,7 +11,7 @@ applications without requiring pre-registered client credentials:
    ``POST https://openrouter.ai/api/v1/auth/keys`` for a dedicated user API key.
 
 The loopback listener, PKCE generator, browser launcher, and HTTP transport in
-:mod:`opalabot.cloud.oauth` are reused directly so OpenRouter and Google Drive
+:mod:`opalabot.loopback_oauth` are reused directly so OpenRouter and the MCP connectors
 share the same consent-screen and cancellation lifecycle.
 """
 
@@ -24,8 +24,8 @@ import urllib.parse
 from collections import deque
 from typing import Any, Dict, Optional
 
-from .cloud import oauth
-from .cloud.base import AuthChallenge, CloudAuthError
+from . import loopback_oauth as oauth
+from .loopback_oauth import AuthChallenge, OAuthAuthorizationError
 from .context_discovery import ensure_provider_context_window
 from .models_store import (
     OPENROUTER_API_BASE,
@@ -71,7 +71,7 @@ def _remaining_session_ttl(session: dict, default_timeout: float) -> float:
     except (TypeError, ValueError):
         return default_timeout
     if remaining <= 0:
-        raise CloudAuthError(
+        raise OAuthAuthorizationError(
             "The authorization session has expired. Please start the OpenRouter sign-in again."
         )
     return min(float(default_timeout), remaining)
@@ -193,17 +193,17 @@ def complete_openrouter_authorization(
 ) -> Dict[str, Any]:
     """Wait for the OpenRouter redirect, exchange the code, and save the connection."""
     if not isinstance(session, dict):
-        raise CloudAuthError("Invalid authorization session. Start the connection again.")
+        raise OAuthAuthorizationError("Invalid authorization session. Start the connection again.")
 
     state = str(session.get("state") or "").strip()
     verifier = str(session.get("code_verifier") or "").strip()
     method = str(session.get("code_challenge_method") or "S256").strip()
     if not state or not verifier:
-        raise CloudAuthError("No authorization is pending. Start the connection again.")
+        raise OAuthAuthorizationError("No authorization is pending. Start the connection again.")
 
     try:
         wait_timeout = _remaining_session_ttl(session, timeout)
-    except CloudAuthError:
+    except OAuthAuthorizationError:
         oauth.cancel_authorization(session)
         raise
 
@@ -211,7 +211,7 @@ def complete_openrouter_authorization(
     if not params:
         receiver = oauth.pop_pending_receiver(state)
         if receiver is None:
-            raise CloudAuthError(
+            raise OAuthAuthorizationError(
                 "No authorization is pending. Start the connection again."
             )
         try:
@@ -222,18 +222,18 @@ def complete_openrouter_authorization(
         oauth.cancel_authorization(session)
 
     if not _mark_state_consumed(state):
-        raise CloudAuthError(
+        raise OAuthAuthorizationError(
             "This authorization session has already been used. Start a new connection."
         )
 
     if params.get("error"):
-        raise CloudAuthError(f"Authorization was denied: {params['error']}")
+        raise OAuthAuthorizationError(f"Authorization was denied: {params['error']}")
     if params.get("state") != state:
-        raise CloudAuthError("Authorization state mismatch; the response was discarded.")
+        raise OAuthAuthorizationError("Authorization state mismatch; the response was discarded.")
 
     code = str(params.get("code") or "").strip()
     if not code:
-        raise CloudAuthError("The authorization response carried no code.")
+        raise OAuthAuthorizationError("The authorization response carried no code.")
 
     # Verify the session has not expired while waiting before exchanging the code.
     _remaining_session_ttl(session, timeout)
@@ -248,7 +248,7 @@ def complete_openrouter_authorization(
     )
     api_key = str((token_data or {}).get("key") or "").strip()
     if not api_key:
-        raise CloudAuthError("OpenRouter did not return an API key.")
+        raise OAuthAuthorizationError("OpenRouter did not return an API key.")
 
     conn_payload = _resolve_target_connection_payload(
         api_key=api_key,

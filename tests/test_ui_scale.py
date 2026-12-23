@@ -10,7 +10,6 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.ui_settings import (
     UI_SCALE_MAX,
     UI_SCALE_MIN,
@@ -57,55 +56,3 @@ def test_ui_scale_does_not_disturb_the_other_settings(tmp_path, monkeypatch):
     assert settings["ui_scale"] == 1.2
 
 
-@pytest.mark.asyncio
-async def test_appearance_settings_endpoints(tmp_path, monkeypatch):
-    settings_file = tmp_path / "ui_settings.json"
-    monkeypatch.setattr("opalabot.ui_settings._SETTINGS_PATH", settings_file)
-
-    server = AsyncHTTPServer()
-    writer = AsyncMock()
-    responses = []
-
-    def mock_send_response(_writer, status_code, body, content_type="text/plain"):
-        responses.append((status_code, json.loads(body.decode("utf-8")), content_type))
-
-    server.send_response = mock_send_response
-
-    await server.route_api("GET", "/api/settings/appearance", {}, {}, b"", writer)
-    assert responses[-1] == (
-        200,
-        {"ui_scale": 1.0, "ui_scale_min": UI_SCALE_MIN, "ui_scale_max": UI_SCALE_MAX},
-        "application/json",
-    )
-
-    await server.route_api(
-        "POST", "/api/settings/appearance", {}, {},
-        json.dumps({"ui_scale": 1.4}).encode("utf-8"), writer,
-    )
-    assert responses[-1] == (200, {"success": True, "ui_scale": 1.4}, "application/json")
-
-    await server.route_api("GET", "/api/settings/appearance", {}, {}, b"", writer)
-    assert responses[-1][1]["ui_scale"] == 1.4
-
-
-@pytest.mark.asyncio
-async def test_appearance_endpoint_clamps_hostile_input(tmp_path, monkeypatch):
-    settings_file = tmp_path / "ui_settings.json"
-    monkeypatch.setattr("opalabot.ui_settings._SETTINGS_PATH", settings_file)
-
-    server = AsyncHTTPServer()
-    writer = AsyncMock()
-    responses = []
-    server.send_response = lambda _w, code, body, ct="text/plain": responses.append(
-        (code, json.loads(body.decode("utf-8")), ct)
-    )
-
-    # An out-of-range or nonsense value must never be written through to the
-    # store, or the next launch would come up unusable.
-    for sent, expected in ((99, UI_SCALE_MAX), (0.01, UI_SCALE_MIN), ("huge", 1.0)):
-        await server.route_api(
-            "POST", "/api/settings/appearance", {}, {},
-            json.dumps({"ui_scale": sent}).encode("utf-8"), writer,
-        )
-        assert responses[-1][1]["ui_scale"] == expected
-        assert load_ui_settings()["ui_scale"] == expected

@@ -182,34 +182,3 @@ def test_set_team_model_stores_a_catalog_model_and_none_clears_it(tmp_path, monk
     assert store.load("p").team_model == ""
 
 
-@pytest.mark.asyncio
-async def test_the_activity_snapshot_and_the_end_team_endpoint(monkeypatch):
-    import json
-    from unittest.mock import AsyncMock
-
-    from opalabot import agent_activity
-    from opalabot.ide_server import AsyncHTTPServer
-
-    monkeypatch.setattr(agent_activity.REGISTRY, "_emit", None)
-    agent_activity.REGISTRY.reset()
-    agent_activity.REGISTRY.register("main", agent_activity.KIND_MAIN, model="m")
-    ended = []
-    monkeypatch.setattr(teams, "request_end", lambda team_id: ended.append(team_id) or team_id == "t1")
-
-    server = AsyncHTTPServer()
-    server.local_session.trusted_request = lambda _headers: True
-    server.local_session.authenticated = lambda _headers: True
-    responses = []
-    server.send_response = lambda _w, status, body, content_type="text/plain": responses.append(
-        (status, json.loads(body.decode("utf-8")))
-    )
-
-    await server.route_api("GET", "/api/agents/activity", {}, {}, b"", AsyncMock())
-    await server.route_api("POST", "/api/team/end", {}, {}, json.dumps({"team_id": "t1"}).encode(), AsyncMock())
-    await server.route_api("POST", "/api/team/end", {}, {}, json.dumps({"team_id": "gone"}).encode(), AsyncMock())
-
-    assert responses[0][0] == 200 and responses[0][1]["agents"][0]["id"] == "main"
-    assert responses[0][1]["teams"] == []
-    assert responses[1] == (200, {"ended": True})
-    assert responses[2] == (404, {"ended": False})
-    assert ended == ["t1", "gone"]

@@ -15,7 +15,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from opalabot import config, ide_server, project
+from opalabot import config, project
 
 
 @pytest.fixture(autouse=True)
@@ -122,59 +122,6 @@ def test_a_usable_configured_home_is_honoured(tmp_path, monkeypatch):
 
     assert config.get_opalabot_home() == str(target)
     assert config.configured_opalabot_home() == str(target)
-
-
-def _server_with_capture():
-    server = ide_server.AsyncHTTPServer()
-    responses = []
-
-    def mock_send_response(_writer, status_code, body, content_type="text/plain"):
-        responses.append((status_code, json.loads(body.decode("utf-8")), content_type))
-
-    server.send_response = mock_send_response
-    return server, responses
-
-
-@pytest.mark.asyncio
-async def test_saving_an_unusable_directory_is_rejected_without_storing_it(tmp_path, monkeypatch):
-    monkeypatch.delenv("OPALABOT_HOME", raising=False)
-    monkeypatch.setattr(pathlib.Path, "home", classmethod(lambda cls: tmp_path))
-    broken = tmp_path / "broken"
-    broken.mkdir()
-    _deny_writes(monkeypatch, broken)
-
-    server, responses = _server_with_capture()
-    await server.route_api(
-        "POST",
-        "/api/settings/opalabothome",
-        {},
-        {},
-        json.dumps({"path": str(broken)}).encode("utf-8"),
-        AsyncMock(),
-    )
-
-    status, body, _ = responses[-1]
-    assert status == 400
-    assert "not writable" in body["error"]
-    assert not (tmp_path / ".opalabothome").exists()
-
-
-@pytest.mark.asyncio
-async def test_reading_the_setting_reports_a_broken_configured_directory(tmp_path, monkeypatch):
-    monkeypatch.delenv("OPALABOT_HOME", raising=False)
-    monkeypatch.setattr(pathlib.Path, "home", classmethod(lambda cls: tmp_path))
-    broken = tmp_path / "broken"
-    broken.mkdir()
-    (tmp_path / ".opalabothome").write_text(str(broken), encoding="utf-8")
-    _deny_writes(monkeypatch, broken)
-
-    server, responses = _server_with_capture()
-    await server.route_api("GET", "/api/settings/opalabothome", {}, {}, b"", AsyncMock())
-
-    _, body, _ = responses[-1]
-    assert body["configured_path"] == str(broken)
-    assert "not writable" in body["error"]
-    assert body["path"] == str(tmp_path / ".opalabot")
 
 
 def test_database_open_failure_names_the_directory(tmp_path, monkeypatch):

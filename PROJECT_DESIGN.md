@@ -2,6 +2,36 @@
 
 This document describes the software architecture and project-level design decisions of **OpalaBot**, the MIT-licensed, open-source AI agent desktop application and command-line interface. OpalaBot provides a general-purpose AI agent workspace (LaTeX is one capability among code, documents, data, research and monitoring), using the Python package and command `opalabot`, the per-project `.opalabot/` folder, the `OPALABOT_*` environment variables and the Android application id `com.opalacoder.opalabot`. The project is published by its author on GitHub (`opalacoderdev/opalabot`); it has no account, hosted service or billing, and its only website is the static presentation page on GitHub Pages.
 
+
+## 0. This Repository: the Command-Line Extraction (`opalabotcli`, 2026-12-23)
+
+**Read this first.** This repository started as a copy of OpalaBot 0.3.0 (commit `0c07e77`, history kept) and is being turned into a command-line agent only, as an experiment that does not touch the OpalaBot and OpalaTex repositories. The desktop window becomes a separate product (`opalatex_gui`) that talks to agent CLIs over ACP and MCP; the contract between them is [docs/specs/gui_cli_contract.md](docs/specs/gui_cli_contract.md). The rest of this document still describes OpalaBot as a desktop application; where it disagrees with this section, this section is right.
+
+**Removed (stage A):**
+
+- The desktop front-end and its server: `gui_src/`, `ide_server.py`, `local_auth.py`, `windows_webview.py`, `webengine_env.py`, `terminal_manager.py`, the startup splash, the REST APIs for monitors, connectors and transfer (`monitors/api.py`, `connectors/api.py`, `transfer_api.py`), onboarding and hardware detection.
+- The window's agent tools and their prompt text: `ide_control.py`, `get_editor_state`, `open_file`, `close_file`, `reveal_in_pdf`, `set_layout`, `get_problems`, `read_terminal`, editor-state staging, and the desktop map block of the main prompt. The `ide` prompt feature is gone.
+- LaTeX compilation: `latex_compiler.py`, `synctex_parser.py`, the `compile_latex` tool, the `/compile` command, Tectonic lookup, the `latex` prompt feature and the `latex-assistant` skill. Per the contract, LaTeX belongs to the GUI, which offers it to every CLI through its MCP server and a LaTeX skill. `export_tex_to_docx` (pandoc) stays, in the `documents` feature.
+- Excerpt actions, which the GUI runs itself or through a CLI: translation, pronunciation and dictation (`translation.py`, `speech*.py`, `voice_store.py`, `espeak_installer.py`, `transcription*.py`), look-up, excerpt editing, the context-menu model (`context_actions.py`) and the inline editor's contextual skills. The generic AgenticBlocks speech and transcription blocks stay in `agenticblocks/` (rule 2).
+- External-agent support, which moves to the GUI: `external_access.py`, `external_mcp.py` (`opalabot mcp`), `external_agent_tools.py`, `external_turns.py`, `external_transcripts.py`, `agent_clis.py`, `agent_hook.py` (`opalabot agent-hook`), `protocol_stdio.py`.
+- The cloud project mirror (`opalabot/cloud/`, Google Drive sync, `docs/specs/cloud_sync.md`, `scripts/embed_google_client.py`), by decision of 2026-12-23. What it shared with the rest moved out of it: the loopback OAuth flow to `opalabot/loopback_oauth.py` (errors `OAuthError`, `OAuthAuthorizationError`, `OAuthTransientError`, and `AuthChallenge`), used by the OpenRouter sign-in and the MCP connectors; Happy Eyeballs HTTP to `opalabot/net_transport.py`; the lock-retrying replace to `opalabot/file_replace.py`. The `external_turns` queue of a chat (`project.py`, `memgpt_runtime._apply_external_turns`) was filled only by the cloud chat merge and by the removed external-agent turns; nothing fills it now, and it is kept only so databases written by OpalaBot still load.
+- Desktop packaging and distribution: `mobile/`, `site/` (except `site/oauth/client-metadata.json`, still the MCP OAuth client document checked by `tests/test_connectors.py`), `snap/`, `snapcraft.yaml`, `packaging/`, PyInstaller and Inno files, the installers and uninstallers, the release workflows, LaTeX project templates, and the `gui` and `speech` extras.
+
+**Behaviour that changed:**
+
+- `opalabot` with no subcommand starts the REPL; `--cli` is accepted and ignored, `--gui` and `--stdin` no longer exist.
+- Default prompt features are `web`, `commands`, `ask` (no `latex`). Catalog entries naming `latex` or `ide` still load: unknown feature ids are dropped (`normalize_features`).
+- `handle_run` runs only the chat orchestrator; another `agent` type is refused with an error. The custom-agent path existed for the desktop's inline editor.
+- `run_background_command` needs a front-end runner (the REPL installs one) and fails with a diagnostic without one, instead of posting to the window's terminal.
+- A background (monitor) turn's reply is written as plain prose, since it is read in a terminal (`memgpt_runtime._BACKGROUND_REPLY_BLOCK`); `prompt_surface` now only keeps the terminal's commands out of replies read elsewhere.
+- The monitors' tray icon needs the new `tray` extra (`PyQt6` off Windows, `pythonnet` on Windows).
+
+**Not yet done (see the contract §10):** the identity rename to `opalabotcli` (§9 of the contract), `opalabotcli acp`, turn hooks in Claude Code's format, reading MCP server `instructions`, image and file input in the REPL, the `/connect` wizard, the CLI's own distribution, a rewrite of the built-in tutorial guide (`opalabot/guides/`) for the CLI, which still describes the desktop app, wiring `win_clipboard.py` into the REPL for pasting images (contract §5) and `keep_awake.py` into long turns, and the local-model choice at first run (contract §13). The Asset Store (skills and MCP plugins) stays; its LaTeX templates left with the desktop app.
+
+**Sections below that describe removed components:** 2.3.1, 2.4, 2.5, 2.9, 2.10, 2.11 (the guide), 2.13 and its subsections, 2.14, 2.15, 2.16, 2.17, 2.21, 2.34, and the parts of 2.1 about the HTTP server, the session boundary, Tectonic and the excerpt actions.
+
+**Tests:** the tests of removed modules were deleted with them; tests that mixed agent logic with the window's API keep the agent part. Before the extraction the suite had 11 failures that do not depend on it (environment: plugin environments, Windows-only discovery, Antigravity); 8 of them remain, the rest belonged to deleted files.
+
 ---
 
 ## 1. High-Level Architectural Diagram

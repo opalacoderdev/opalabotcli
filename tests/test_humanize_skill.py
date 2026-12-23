@@ -262,7 +262,7 @@ def test_flavor_is_taken_from_the_extension_but_can_be_forced():
 @pytest.mark.parametrize("relpath", [
     "README.md",
     "CLAUDE.md",
-    "docs/specs/cloud_sync.md",
+    "docs/specs/gui_cli_contract.md",
     "skills/staged-reader/SKILL.md",
     "skills/log-table-condenser/SKILL.md",
 ])

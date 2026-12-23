@@ -401,7 +401,7 @@ def test_add_model_asks_the_main_fields_and_keeps_the_form_defaults(catalog, sta
     assert model["num_ctx"] == 65536
     assert model["supports_thinking"] is True
     assert model["prompt_profile"] == "detailed"
-    assert model["prompt_features"] == ["web", "commands", "latex", "ask"]
+    assert model["prompt_features"] == ["web", "commands", "ask"]
     assert model["orchestrator_policy"] == "direct"
     assert model["temperature"] is None
     out = " ".join(capsys.readouterr().out.split())

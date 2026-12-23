@@ -8,7 +8,7 @@ the next message can refer to them. This module is that for the OpalaBot REPL.
   project folder, never in the agent's Docker sandbox and never behind the
   permission gate, exactly as if typed in the desktop app's integrated
   terminal. It gets the same ``PATH`` as that terminal
-  (`external_tools.environment_with_managed_tools`), so the Tectonic and pandoc
+  (`external_tools.environment_with_managed_tools`), so the pandoc
   the app installed are found.
 * The shell is the one the integrated terminal uses: PowerShell on Windows, and
   the user's login shell (``$SHELL``, else ``/bin/sh``) elsewhere. Each command
@@ -34,6 +34,7 @@ import contextlib
 import os
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from dataclasses import dataclass
@@ -101,11 +102,31 @@ def run_shell_command(command: str, cwd: str, *, write, stop: threading.Event | 
         # group carries the "ignore Ctrl+C" console flag and passes it on, and
         # the command would then run on through every Ctrl+C -- the integrated
         # terminal clears it for the same reason.
-        from .terminal_manager import enable_ctrl_c_for_children
-
         enable_ctrl_c_for_children()
     with _console_code_page_kept():
         return _run(command, cwd, write=write, stop=stop, env=environment_with_managed_tools())
+
+
+def enable_ctrl_c_for_children():
+    """Make sure the Windows shell we spawn will honour Ctrl+C.
+
+    A process ignores CTRL_C_EVENT when its "ignore Ctrl+C" console flag is set,
+    and the flag is inherited from the process that created it. OpalaBot gets
+    the flag whenever it was started in a new process group (as any launcher
+    may), and the shell then kept running whatever command was in progress.
+    Clearing it here restores the default every console program expects.
+    Returns True when the flag was cleared.
+    """
+    if sys.platform != "win32":
+        return False
+    import ctypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    if kernel32.SetConsoleCtrlHandler(None, False):
+        return True
+    print(f"[Terminal] could not enable Ctrl+C for the shell "
+          f"(SetConsoleCtrlHandler failed, error {ctypes.get_last_error()})")
+    return False
 
 
 @contextlib.contextmanager

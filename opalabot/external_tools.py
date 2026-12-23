@@ -1,6 +1,6 @@
 """Locate and install the external command-line tools OpalaBot drives.
 
-Tectonic and pandoc can come from three places, searched in this order:
+pandoc can come from three places, searched in this order:
 
 1. ``<opalabot home>/bin`` — what the user installed from inside the app. It is
    searched first so that reinstalling a tool actually replaces the one in use.
@@ -112,14 +112,13 @@ def install_executable_from_archive(archive_path: str, exe_name: str, bin_dir: s
 def managed_tool_paths() -> list[str]:
     """The executables OpalaBot itself resolves, by the lookup above.
 
-    Taken from the same getters the compiler and the exporter call, so a shell
-    started with :func:`environment_with_managed_tools` finds exactly the binary
-    the IDE would run.
+    Taken from the same getter the exporter calls, so a shell started with
+    :func:`environment_with_managed_tools` finds exactly the binary OpalaBot
+    would run.
     """
     from .document_exporter import get_pandoc_path
-    from .latex_compiler import get_tectonic_path
 
-    return [path for path in (get_tectonic_path(), get_pandoc_path()) if path]
+    return [path for path in (get_pandoc_path(),) if path]
 
 
 def environment_with_managed_tools(env=None) -> dict:
@@ -127,8 +126,8 @@ def environment_with_managed_tools(env=None) -> dict:
 
     The in-app installs (``<opalabot home>/bin``) and the bundled ``bin/`` are
     searched by :func:`find_tool` but are normally not on ``PATH``, so a shell
-    the app starts — an agent's ``run_command``, the integrated terminal —
-    could not run ``tectonic`` although the IDE compiles with it. Their
+    OpalaBot starts — an agent's ``run_command``, a ``!`` command — could not
+    run ``pandoc`` although the exporter uses it. Their
     directories are prepended, matching :func:`find_tool`'s order; entries
     already on ``PATH`` are left where they are.
     """

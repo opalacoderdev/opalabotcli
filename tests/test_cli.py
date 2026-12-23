@@ -939,28 +939,6 @@ def test_the_permission_question_is_asked_in_the_active_language():
         set_lang("en")
 
 
-def test_asking_for_the_window_without_the_bundle_says_so(monkeypatch, tmp_path, capsys):
-    """A command-line install has no front-end bundle and no Qt.
-
-    Starting the server anyway serves an API with no pages and opens a browser on
-    a blank one; quietly starting the REPL instead would hand back a different
-    product than the one that was asked for.
-    """
-    monkeypatch.setattr(cli, "gui_bundle_path", lambda: str(tmp_path / "absent" / "index.html"))
-    started = []
-    monkeypatch.setattr(
-        "opalabot.ide_server.start_gui_server",
-        lambda **kw: started.append(kw),
-        raising=False,
-    )
-
-    with pytest.raises(SystemExit) as exit_info:
-        cli._start_gui_or_explain()
-
-    assert exit_info.value.code == 2
-    assert started == []
-
-
 # ── Project list at startup (like the desktop window) ────────────────────────
 
 

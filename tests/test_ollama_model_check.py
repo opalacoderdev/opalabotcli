@@ -18,7 +18,6 @@ import pytest
 from opalabot import catalog_agent_tools, cli_catalog, context_discovery, models_store
 from opalabot.agent_stdin import _friendly_llm_error
 from opalabot.i18n import set_lang
-from opalabot.ide_server import AsyncHTTPServer
 from opalabot.ollama_model_check import check_model, check_models
 
 REFUSAL = (
@@ -156,30 +155,6 @@ def test_only_models_ollama_would_refuse_are_reported(store):
 
 
 # --- where it is shown ------------------------------------------------------
-
-
-async def _post(path, body):
-    server, responses = AsyncHTTPServer(), []
-    server.send_response = lambda _w, status, payload, _t="text/plain": responses.append((status, json.loads(payload)))
-    await server.route_api("POST", path, {}, body, json.dumps(body).encode("utf-8"), AsyncMock())
-    return responses[0]
-
-
-@pytest.mark.asyncio
-async def test_saving_a_model_reports_it_and_still_saves(store):
-    assert await _post("/api/settings/models", _entry("talker")) == (
-        200, {"success": True, "ollama_problems": [NO_TOOLS_TALKER]}
-    )
-    assert store.get_model("ollama/talker")
-    assert (await _post("/api/settings/models", _entry("agent")))[1]["ollama_problems"] == []
-
-
-@pytest.mark.asyncio
-async def test_importing_models_reports_the_ones_without_tools(store):
-    status, body = await _post(
-        "/api/settings/providers/models/import", {"connection_id": "box", "names": ["talker", "agent"]}
-    )
-    assert (status, body["added_count"], body["ollama_problems"]) == (200, 2, [NO_TOOLS_TALKER])
 
 
 @pytest.mark.asyncio

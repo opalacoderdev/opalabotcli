@@ -639,53 +639,6 @@ def test_a_turn_that_stopped_with_steps_left_is_not_blamed_on_the_budget():
     assert TURN_CUT_SHORT_MARKER not in marked
 
 
-def _front_end_marker(name: str) -> str:
-    """Read a marker the front-end declares, as the string it compares against."""
-    import re
-
-    module = open("gui_src/src/utils/turnMarkers.js", encoding="utf-8").read()
-    declared = re.search(rf"export const {name} =\n?(.*?);", module, re.S)
-    assert declared, f"the front-end must declare {name}"
-    return "".join(re.findall(r"'([^']*)'", declared.group(1)))
-
-
-def test_the_cut_short_marker_is_unlocalised_and_matches_the_front_end():
-    """The front-end matches this string to show the continue action.
-
-    It is persisted, so it must not be a translation: a turn recorded in one
-    language would stop matching after the user switched to another, and the
-    button would silently disappear from turns that still need it.
-    """
-    from opalabot.agent_stdin import TURN_CUT_SHORT_MARKER, TURN_NO_ANSWER_MARKER
-
-    assert _front_end_marker("TURN_CUT_SHORT_MARKER") == TURN_CUT_SHORT_MARKER
-    assert TURN_CUT_SHORT_MARKER.startswith("[TURN-CUT-SHORT]")
-    assert _front_end_marker("TURN_NO_ANSWER_MARKER") == TURN_NO_ANSWER_MARKER
-    assert TURN_NO_ANSWER_MARKER.startswith("[TURN-NO-ANSWER]")
-
-
-def test_the_interruption_marker_matches_the_front_end_and_is_a_suffix():
-    """The marker is appended *after* the work the turn produced.
-
-    `_persist_unfinished_turn` stores ``f"{visible}\\n\\n{marker}"``, so a turn
-    stopped mid-sentence keeps its partial answer above the marker. The
-    front-end used to compare the whole message against the marker, which
-    matched only a turn that had produced nothing: interrupting a talking agent
-    showed the raw English marker in the chat and offered no continue action.
-    Both halves of that contract are asserted here.
-    """
-    from opalabot.agent_stdin import INTERRUPTED_AGENT_HISTORY_MARKER
-
-    assert _front_end_marker("INTERRUPTED_MARKER") == INTERRUPTED_AGENT_HISTORY_MARKER
-    assert INTERRUPTED_AGENT_HISTORY_MARKER.startswith("[INTERRUPTED]")
-
-    panel = open("gui_src/src/components/ChatPanel.jsx", encoding="utf-8").read()
-    assert INTERRUPTED_AGENT_HISTORY_MARKER not in panel, (
-        "the marker belongs to utils/turnMarkers.js; a second copy is a second "
-        "thing to keep in step"
-    )
-
-
 # ── The fence is this host's markup, not the model's ─────────────────────────
 
 def test_a_legitimate_progress_block_from_the_model_is_left_alone():
@@ -724,53 +677,6 @@ def test_a_cut_short_turn_is_not_folded():
     marked = _mark_turn_without_answer(cut, "I will inspect now.")
 
     assert _fold_turn_progress(cut, marked) == marked
-
-
-@pytest.mark.parametrize("locale", ["en", "pt-BR"])
-def test_the_cut_short_notice_points_at_the_control_that_sets_the_budget(locale):
-    """Continuing fixes this turn; a larger budget fixes the next one.
-
-    The notice used to send the user to "Max Heartbeats (MemGPT)" in Project
-    Settings alone. The composer's effort selector sends its own budget with every
-    turn and the backend gives it precedence, so outside "Custom" that field
-    changed nothing -- the advice pointed at a control that could not help. The
-    notice now names the selector first and the field as what "Custom" uses, and
-    every label is interpolated from the catalogue, so none can drift from the UI.
-    """
-    import json
-
-    catalogue = json.load(open(f"gui_src/src/i18n/locales/{locale}.json", encoding="utf-8"))
-    notice = catalogue["app"]["turnCutShortNotice"]
-
-    for placeholder in ("{{selector}}", "{{custom}}", "{{field}}"):
-        assert placeholder in notice, f"the notice must name {placeholder} as the UI labels it"
-    assert notice.index("{{selector}}") < notice.index("{{field}}"), "the selector is the primary remedy"
-
-    panel = open("gui_src/src/components/ChatPanel.jsx", encoding="utf-8").read()
-    for key in ("chatPanel.heartbeatMode'", "chatPanel.heartbeatModeCustom'", "editProjectModal.maxHeartbeats'"):
-        assert key in panel, f"ChatPanel must fill the notice from {key}"
-
-
-def test_the_budget_the_notice_names_is_the_one_the_run_uses():
-    """The selector's budget travels with the run and wins over the project value."""
-    app = open("gui_src/src/App.jsx", encoding="utf-8").read()
-    stdin = open("opalabot/agent_stdin.py", encoding="utf-8").read()
-
-    assert "max_heartbeats: options.maxHeartbeats !== undefined ? options.maxHeartbeats : resolveEffectiveMaxHeartbeats()" in app
-    assert "if (mode === 'custom')" in app, "only Custom defers to the project setting"
-    assert 'req_hb = data.get("max_heartbeats")' in stdin
-
-
-@pytest.mark.parametrize("locale", ["en", "pt-BR"])
-def test_the_no_answer_notice_does_not_point_at_the_budget(locale):
-    import json
-
-    catalogue = json.load(open(f"gui_src/src/i18n/locales/{locale}.json", encoding="utf-8"))
-    notice = catalogue["app"]["turnNoAnswerNotice"]
-
-    assert notice.strip()
-    assert catalogue["editProjectModal"]["maxHeartbeats"] not in notice
-    assert "{{" not in notice
 
 
 def test_the_heartbeat_prompt_rules_budget_steps_and_avoid_not_a_budget():

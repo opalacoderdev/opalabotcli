@@ -154,7 +154,7 @@ def test_wsl_reads_the_windows_clipboard(monkeypatch):
         return subprocess.CompletedProcess(argv, 0, base64.b64encode(_png()), b"")
 
     monkeypatch.setattr(clipboard_image, "is_wsl", lambda: True)
-    monkeypatch.setattr(clipboard_image.shutil, "which", lambda _name: "powershell.exe")
+    monkeypatch.setattr(clipboard_image, "powershell", lambda: "powershell.exe")
     monkeypatch.setattr(clipboard_image.subprocess, "run", run)
     assert clipboard_image.read_image_png() == _png()
     assert "-STA" in calls[0]

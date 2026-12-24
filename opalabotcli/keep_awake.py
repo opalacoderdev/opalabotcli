@@ -27,8 +27,19 @@ from __future__ import annotations
 import subprocess
 import sys
 import threading
+from typing import Callable
 
-__all__ = ["SleepInhibitor", "inhibitor", "backend_for_platform"]
+from .wsl import is_wsl, powershell
+
+__all__ = ["SleepInhibitor", "TurnHold", "inhibitor", "backend_for_platform"]
+
+#: A turn shorter than this takes no hold: no system idles out that soon after
+#: the message that opened it, and most turns then start no process at all.
+TURN_HOLD_DELAY = 20.0
+
+
+def _print_warning(message: str) -> None:
+    print(f"[OpalaBot] {message}", file=sys.stderr, flush=True)
 
 
 class _NullBackend:
@@ -102,7 +113,16 @@ class _WindowsBackend:
 
 
 class _SubprocessBackend:
-    """A child process that holds the inhibition for as long as it lives."""
+    """A child process that holds the inhibition for as long as it lives.
+
+    The child prints ``ready`` once the hold is in place, so a refused one is
+    not taken for a hold, and then waits on its stdin: when OpalaBot ends, even
+    killed, the pipe closes and the child goes with it. Otherwise it would keep
+    the machine awake for good.
+    """
+
+    #: PowerShell's cold start is the slow one.
+    READY_TIMEOUT = 30
 
     def __init__(self, name: str, command: list[str]) -> None:
         self.name = name
@@ -111,25 +131,53 @@ class _SubprocessBackend:
 
     def start(self, reason: str) -> None:
         command = [part.replace("{reason}", reason) for part in self._command]
-        self._process = subprocess.Popen(
+        process = subprocess.Popen(
             command,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            # The terminal's Ctrl+C interrupts the turn, not the hold.
+            start_new_session=True,
         )
+        # Reading blocks; a child that never answers is ended, which unblocks it.
+        timer = threading.Timer(self.READY_TIMEOUT, process.kill)
+        timer.daemon = True
+        timer.start()
+        try:
+            answer = process.stdout.readline().decode("utf-8", "replace").strip()
+        finally:
+            timer.cancel()
+        self._process = process
+        if answer != "ready":
+            self.stop()
+            raise OSError(answer or f"{command[0]} gave no answer")
 
     def stop(self) -> None:
         process, self._process = self._process, None
         if process is None:
             return
         try:
-            process.terminate()
+            process.stdin.close()
             process.wait(timeout=5)
         except Exception:
-            try:
-                process.kill()
-            except Exception:
-                pass
+            process.kill()
+            process.wait()
+        finally:
+            process.stdout.close()
+
+
+#: What the child runs under `systemd-inhibit` and `caffeinate`.
+_HOLD = ["sh", "-c", "echo ready; exec cat >/dev/null"]
+
+#: The same from WSL, where it is Windows that sleeps: 0x80000001 is
+#: ES_CONTINUOUS | ES_SYSTEM_REQUIRED, and lasts as long as this PowerShell.
+_WINDOWS_HOLD_SCRIPT = (
+    "$ErrorActionPreference = 'Stop'; "
+    "$power = Add-Type -PassThru -Name Power -Namespace OpalaBot -MemberDefinition "
+    "'[DllImport(\"kernel32.dll\")] public static extern uint SetThreadExecutionState(uint flags);'; "
+    "if (-not $power::SetThreadExecutionState([uint32]2147483649)) { throw 'Windows refused the request' }; "
+    "[Console]::Out.WriteLine('ready'); [void][Console]::In.ReadLine()"
+)
 
 
 def backend_for_platform(platform: str | None = None):
@@ -139,7 +187,13 @@ def backend_for_platform(platform: str | None = None):
         return _WindowsBackend()
     if platform == "darwin":
         # -i prevents idle *system* sleep and leaves display sleep alone.
-        return _SubprocessBackend("macos", ["caffeinate", "-i"])
+        return _SubprocessBackend("macos", ["caffeinate", "-i", *_HOLD])
+    if platform.startswith("linux") and is_wsl():
+        program = powershell()
+        if not program:
+            return _NullBackend()
+        return _SubprocessBackend(
+            "wsl", [program, "-NoProfile", "-NonInteractive", "-Command", _WINDOWS_HOLD_SCRIPT])
     if platform.startswith("linux"):
         return _SubprocessBackend(
             "linux",
@@ -149,8 +203,7 @@ def backend_for_platform(platform: str | None = None):
                 "--who=OpalaBot",
                 "--why={reason}",
                 "--mode=block",
-                "sleep",
-                "infinity",
+                *_HOLD,
             ],
         )
     return _NullBackend()
@@ -178,7 +231,11 @@ class SleepInhibitor:
     def holders(self) -> int:
         return self._holders
 
-    def acquire(self, reason: str = "OpalaBot is running an agent turn") -> bool:
+    def acquire(
+        self,
+        reason: str = "OpalaBot is running an agent turn",
+        report: Callable[[str], None] = _print_warning,
+    ) -> bool:
         """Hold off idle sleep. Returns whether the hold is actually in place."""
         with self._lock:
             self._holders += 1
@@ -192,12 +249,10 @@ class SleepInhibitor:
                 # so once rather than on every turn.
                 if not self._reported_failure:
                     self._reported_failure = True
-                    print(
-                        "[OpalaBot] Could not keep the system awake for agent turns "
+                    report(
+                        "Could not keep the system awake for agent turns "
                         f"({type(exc).__name__}: {exc}). Turns still run, but the "
-                        "system may sleep during one.",
-                        file=sys.stderr,
-                        flush=True,
+                        "system may sleep during one."
                     )
             return self._active
 
@@ -215,5 +270,47 @@ class SleepInhibitor:
                 self._active = False
 
 
-# The process-wide hold used by the agent turn lifecycle in `ide_server.py`.
+# The process-wide hold the agent's turns share.
 inhibitor = SleepInhibitor()
+
+
+class TurnHold:
+    """``with TurnHold(report):`` around a turn: the system stays awake if it is long.
+
+    Taking and dropping the hold waits for another process, so both happen in
+    threads and the turn never does. *report* is called from one of them.
+    """
+
+    def __init__(self, report: Callable[[str], None] = _print_warning, delay: float | None = None) -> None:
+        self._report = report
+        self._lock = threading.Lock()
+        self._ended = False
+        self._fired = False
+        self._held = False
+        self._timer = threading.Timer(TURN_HOLD_DELAY if delay is None else delay, self._take)
+        self._timer.daemon = True
+
+    def _take(self) -> None:
+        self._fired = True
+        with self._lock:
+            if not self._ended:
+                self._held = True
+                inhibitor.acquire(report=self._report)
+
+    def _drop(self) -> None:
+        with self._lock:
+            if self._held:
+                self._held = False
+                inhibitor.release()
+
+    def __enter__(self) -> "TurnHold":
+        self._timer.start()
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        self._ended = True
+        self._timer.cancel()
+        # `_take` marks itself before it looks at `_ended`, so one not seen here
+        # finds the turn over and takes nothing.
+        if self._fired:
+            threading.Thread(target=self._drop, name="opalabot-keep-awake-release", daemon=True).start()

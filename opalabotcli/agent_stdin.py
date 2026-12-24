@@ -3,6 +3,7 @@
 import sys
 import json
 import asyncio
+import contextlib
 import os
 import time
 import io
@@ -866,6 +867,17 @@ def _mark_turn_without_answer(resp_obj, response: str) -> str:
 
 def _report_warning(message: str) -> None:
     print_event("warning", {"message": message})
+
+
+def _warning_from_thread():
+    """`_report_warning` for another thread: it is shown from the turn's event loop."""
+    loop = asyncio.get_running_loop()
+
+    def report(message: str) -> None:
+        with contextlib.suppress(RuntimeError):  # the loop closed: the turn is over
+            loop.call_soon_threadsafe(_report_warning, message)
+
+    return report
 
 
 async def _run_stop_hooks(agent, response, thought_chunks, meta_overrides, resp_obj):
@@ -2669,6 +2681,8 @@ async def handle_run(data: dict):
     runs it.
     """
     global _unattended_monitor, _unattended_monitor_id
+    from opalabotcli import keep_awake
+
     lease = _take_turn_lease(data)
     if lease is False:
         return
@@ -2677,8 +2691,9 @@ async def handle_run(data: dict):
     _unattended_monitor = monitor or None
     _unattended_monitor_id = monitor_id or None
     try:
-        await _open_plugin_servers(data)
-        return await _handle_run(data)
+        with keep_awake.TurnHold(_warning_from_thread()):
+            await _open_plugin_servers(data)
+            return await _handle_run(data)
     finally:
         _unattended_monitor = None
         _unattended_monitor_id = None

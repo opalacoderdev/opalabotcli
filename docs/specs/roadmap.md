@@ -24,6 +24,7 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - `opalabotcli acp` (contract §3.8): sessions, permissions, session MCP servers, config
   options, commands, usage, plan (the optional `tasks` feature), the session title and
   the client's `fs/*` methods.
+- The system does not idle-sleep during a turn longer than 20 seconds, WSL included.
 - `/connect`: provider, sign-in or key, model from the provider's list.
 - Images and documents in a terminal message: `@path`, and `Alt+V` to paste an image.
 - Plugins in Claude Code's layout (`/plugins`, `opalabotcli plugin`; PROJECT_DESIGN §2.28.1).
@@ -36,18 +37,17 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 
 ## Next, in order
 
-1. **Contract §10 gaps**: `keep_awake` during long turns.
-2. **Rewrite the guide for the CLI** (`opalabotcli/guides/tutorial.{en,pt}.md`). Apart
+1. **Rewrite the guide for the CLI** (`opalabotcli/guides/tutorial.{en,pt}.md`). Apart
    from the `command-line` and `cli-models` sections it still describes the desktop
    app's window, Settings dialogs and buttons.
-3. **Local model choice** (contract §13): a first-run list of open-licence models, gated
+2. **Local model choice** (contract §13): a first-run list of open-licence models, gated
    by `scripts/agent_bench`. Candidates: Granite 4.0 1B, Qwen3.5 2B, Gemma 4 E2B,
    against the current `lfm2.5-thinking`, which stays the default until then.
-4. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
+3. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
    `git subtree split --prefix site main -b gh-pages` and a push); decide what to do
    with `bin/tectonic` (57 MB in git); `api_keys.py` and `web_search_config.py` ignore
    `OPALABOTCLI_HOME`; the MCP OAuth client metadata URL is still OpalaBot's.
-5. Then start `opalatex_gui`.
+4. Then start `opalatex_gui`.
 
 ## Working notes
 

@@ -1472,6 +1472,10 @@ is shown dimmed. `/thoughts off` and `/tools off` quieten either one.
 had already written is saved, and `/continue` continues from there. `Ctrl+D` or `/exit`
 quits.
 
+**Long turns** — while a turn that passes 20 seconds runs, OpalaBot asks the system not to
+go to sleep for lack of use (from WSL, it asks Windows). The screen may still turn off, and
+closing the lid or choosing Sleep works as always.
+
 **Approving things** — in `edit` mode the agent asks in the terminal before each change,
 and in `plan` mode it shows the plan for approval the same way the window does. `/mode`
 switches between `auto`, `plan` and `edit`.

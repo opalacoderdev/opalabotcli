@@ -9,14 +9,12 @@ from __future__ import annotations
 
 import base64
 import io
-import os
-import platform
-import shutil
 import subprocess
 import sys
 
+from .wsl import is_wsl, powershell
+
 POWERSHELL_TIMEOUT = 30
-_WSL_POWERSHELL = "/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 
 #: Prints the bitmap in ``$image`` as base64 PNG, and nothing when there is none.
 ENCODE_SCRIPT = (
@@ -32,13 +30,9 @@ class ClipboardImageError(RuntimeError):
     """The clipboard could not be read; the message says why."""
 
 
-def is_wsl() -> bool:
-    return sys.platform == "linux" and "microsoft" in platform.release().lower()
-
-
 def powershell_png(script: str) -> bytes | None:
     """Run *script*, which sets ``$image``, in Windows' PowerShell; the image as PNG."""
-    program = shutil.which("powershell.exe") or (_WSL_POWERSHELL if os.path.exists(_WSL_POWERSHELL) else "")
+    program = powershell()
     if not program:
         raise ClipboardImageError("powershell.exe was not found, so the Windows clipboard cannot be read from WSL")
     try:

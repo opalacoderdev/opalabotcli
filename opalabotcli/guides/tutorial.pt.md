@@ -1528,6 +1528,10 @@ um ou outro.
 **Interromper** — `Ctrl+C` para o turno em execução, não a sessão: o que o agente já havia
 escrito é salvo, e `/continue` continua dali. `Ctrl+D` ou `/exit` encerra.
 
+**Turnos longos** — enquanto roda um turno que passa de 20 segundos, o OpalaBot pede ao
+sistema que não entre em suspensão por falta de uso (no WSL, o pedido vai para o Windows). A
+tela ainda pode apagar, e fechar a tampa ou escolher Suspender funciona como sempre.
+
 **Aprovações** — no modo `edit` o agente pergunta no terminal antes de cada alteração, e no
 modo `plan` ele apresenta o plano para aprovação do mesmo jeito que a janela faz. `/mode`
 alterna entre `auto`, `plan` e `edit`.

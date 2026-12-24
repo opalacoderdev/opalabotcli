@@ -864,6 +864,46 @@ def _mark_turn_without_answer(resp_obj, response: str) -> str:
     return f"{response}\n\n{marker}"
 
 
+def _report_hook(message: str) -> None:
+    print_event("warning", {"message": message})
+
+
+async def _run_stop_hooks(agent, response, thought_chunks, meta_overrides, resp_obj):
+    """Run the user's `Stop` hooks; return ``(response, resp_obj)`` of the whole turn.
+
+    A hook may send the agent back to work. The answer it already gave was shown,
+    so it stays in the turn's text as progress and the last answer closes it.
+    """
+    from opalabotcli.i18n import _
+    from opalabotcli.turn_hooks import MAX_STOP_CONTINUATIONS, run_stop_hooks
+
+    for count in range(MAX_STOP_CONTINUATIONS + 1):
+        answer = str(getattr(resp_obj, "final_text", "") or "") or response
+        instruction = await run_stop_hooks(current_project, answer, _report_hook, active=count > 0)
+        if not instruction:
+            break
+        if count == MAX_STOP_CONTINUATIONS:
+            _report_hook(_("stop_hook_limit", count=count))
+            break
+        print_event("info", {"message": _("stop_hook_continues", reason=instruction)})
+        # System role: the hook speaks, not the user (PROJECT_DESIGN 2.6).
+        text = f"A Stop hook the user configured asks you to go on before ending the turn:\n{instruction}"
+        with apply_meta_params(agent, meta_overrides):
+            next_obj = await agent.run(AgentInput(prompt=text, role="system"))
+        following = _sanitize_model_response(next_obj.response or "", thought_chunks)
+        following, next_obj = await _correct_serialized_tool_calls(
+            agent, following, thought_chunks, meta_overrides, next_obj
+        )
+        if not following:
+            _report_hook(_("stop_hook_no_answer"))
+            break
+        next_obj = next_obj.model_copy(update={
+            "narration": [response, *(getattr(next_obj, "narration", None) or [])],
+        })
+        response, resp_obj = f"{response}\n\n{following}", next_obj
+    return response, resp_obj
+
+
 PROGRESS_FENCE_LANG = "opalabot-progress"
 """Deliberately not ``progress``: the fence is stripped before an assistant turn
 is replayed to the model, and a bare ``progress`` tag is something a model can
@@ -2703,6 +2743,28 @@ async def _handle_run(data: dict):
         print_event("agent_finished", {"agent": agent_type})
         return
 
+    # The user's `UserPromptSubmit` hooks see the line as it was typed, before a
+    # skill is expanded or anything is stored; one may refuse it.
+    hook_context: list[str] = []
+    if agent_type in ("orchestrator", "chat_orchestrator") and current_project is not None:
+        from opalabotcli.hooks import HookConfigError
+        from opalabotcli.i18n import _ as _translate
+        from opalabotcli.turn_hooks import run_prompt_hooks
+
+        try:
+            verdict = await run_prompt_hooks(
+                current_project, str(raw_prompt or ""), _report_hook,
+                resumed=bool(data.get("resume_interrupted")),
+            )
+            refusal = _translate("prompt_blocked_by_hook", reason=verdict.blocked) if verdict.blocked else ""
+        except HookConfigError as exc:
+            refusal = str(exc)
+        if refusal:
+            print_event("error", {"agent": agent_type, "message": refusal})
+            print_event("agent_finished", {"agent": agent_type})
+            return
+        hook_context = verdict.context
+
     # "Continue" on an interrupted turn: the prompt is built here from what the
     # store holds for that turn, so it survives a reloaded window or a restarted
     # app. Must run before this turn's own messages are appended.
@@ -3138,6 +3200,9 @@ async def _handle_run(data: dict):
                 prompt, raw_attachments
             )
             tools_mod.set_recent_file_attachments(attachment_aliases)
+            if hook_context:
+                # For the model only: the chat keeps what the user wrote.
+                prompt = "\n\n".join([prompt, *hook_context])
 
             # Save user message to store immediately so it's not lost if the agent crashes
             if agent_type in ("orchestrator", "chat_orchestrator") and current_store and current_project:
@@ -3227,6 +3292,15 @@ async def _handle_run(data: dict):
 
             if not response:
                 raise RuntimeError(_empty_response_failure_message())
+
+            if (
+                agent_type in ("orchestrator", "chat_orchestrator")
+                and current_project is not None
+                and not data.get("inline_response_contract")
+            ):
+                response, resp_obj = await _run_stop_hooks(
+                    agent, response, thought_chunks, _meta_overrides, resp_obj
+                )
 
             if agent_type in ("orchestrator", "chat_orchestrator") and not data.get(
                 "inline_response_contract"

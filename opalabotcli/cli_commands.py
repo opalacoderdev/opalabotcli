@@ -1513,7 +1513,14 @@ hooks.json file of the OpalaBot data folder (never in a project). Events:
                instructions, and exit code 2 blocks the compaction
   PostCompact  after the summary is written; what it prints is added to the
                context the agent continues from
-Each command gets the event as JSON on its standard input.
+  UserPromptSubmit  a message was sent; what it prints is added to it for the
+               agent, and exit code 2 refuses the message
+  Stop         the answer is complete; exit code 2 sends the agent back to work
+               with what the command wrote on standard error (8 times at most)
+  SessionEnd   the terminal leaves the chat; the matcher is the reason: clear,
+               resume, prompt_input_exit or other (1.5 s unless timeout is set)
+Each command gets the event as JSON on its standard input. With "args" the
+command is a program started directly, without a shell.
 
 Example hooks.json:
   {"hooks": {"PreCompact": [{"matcher": "auto",

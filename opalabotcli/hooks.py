@@ -16,10 +16,18 @@ project mirrored from another device) can bring along.
     }
 
 ``matcher`` is a regular expression matched in full against the event's subject
-(for the compaction events, the trigger: ``manual`` or ``auto``); empty or ``*``
-matches everything. Each command runs through the system shell, in the project
-folder, with the event as a JSON object on its standard input and
-``OPALABOTCLI_HOOK_EVENT`` / ``OPALABOTCLI_PROJECT_DIR`` in its environment.
+(for the compaction events, the trigger: ``manual`` or ``auto``; for
+``SessionEnd``, the reason); empty or ``*`` matches everything, and
+``UserPromptSubmit`` and ``Stop`` have no subject, so their matcher is not read.
+Each command runs in the project folder, with the event as a JSON object on its
+standard input and ``OPALABOTCLI_HOOK_EVENT`` / ``OPALABOTCLI_PROJECT_DIR`` /
+``CLAUDE_PROJECT_DIR`` in its environment.
+
+Without ``args`` the command is a line for the system shell. With ``args`` (exec
+form) ``command`` is a program, started directly with exactly those arguments;
+``${CLAUDE_PROJECT_DIR}`` and ``${OPALABOTCLI_PROJECT_DIR}`` are replaced in both.
+A Claude Code field that would change when or how a hook runs and is not
+supported here (``UNSUPPORTED_FIELDS``) is an error, not ignored.
 
 Exit codes, as in Claude Code:
 
@@ -27,11 +35,19 @@ Exit codes, as in Claude Code:
 - ``2``: a blocking error; for an event that can be blocked, it is stopped and
   the command's standard error is the reason. Elsewhere it is reported like any
   other failure.
+  A ``Stop`` hook whose script is missing also ends with 2 (``python gone.py``):
+  with nothing on standard output and "No such file" or "can't open" on standard
+  error it is a non-blocking error, as in Claude Code.
 - anything else, a timeout, or a command that cannot start: a non-blocking
   error. It is reported to the user and the event goes on.
 
 Output longer than ``MAX_HOOK_OUTPUT_CHARS`` is not used and is reported, rather
 than cut to fit.
+
+``UserPromptSubmit`` and ``Stop`` also read a JSON object printed with exit code
+0: ``decision: "block"`` with ``reason``, ``hookSpecificOutput.additionalContext``,
+``continue: false`` with ``stopReason``, and ``systemMessage``. Other fields are
+not used. Output that opens as an object and is not valid JSON is an error.
 """
 from __future__ import annotations
 
@@ -39,12 +55,13 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
 from typing import Any
 
-from .subprocess_utils import utf8_text_kwargs
+from .subprocess_utils import kill_process_tree, utf8_text_kwargs
 
 HOOKS_FILE_NAME = "hooks.json"
 
@@ -55,7 +72,23 @@ HOOK_EVENTS = {
     # After the summary exists, before it replaces the context. Output: extra
     # context placed after the summary in what the agent continues from.
     "PostCompact": {"blockable": False},
+    # A message was sent, before it is stored or reaches the model. Output:
+    # context added to it. Exit code 2 refuses the message.
+    "UserPromptSubmit": {"blockable": True, "json": True, "matcher": False, "timeout": 30},
+    # The answer is complete (not after an interruption or a failure). Exit code
+    # 2, or context in the JSON output, sends the agent back to work with it.
+    "Stop": {"blockable": True, "json": True, "matcher": False},
+    # The terminal session leaves a chat. Subject: the reason (`clear`, `resume`,
+    # `prompt_input_exit`, `other`). Output is not used.
+    "SessionEnd": {"blockable": False, "timeout": 1.5},
 }
+
+#: Claude Code fields a hook may not carry here, since ignoring them would run it
+#: at another moment, in another shell or with another effect than written.
+UNSUPPORTED_FIELDS = ("async", "asyncRewake", "if", "shell")
+
+_PLACEHOLDERS = ("${CLAUDE_PROJECT_DIR}", "${OPALABOTCLI_PROJECT_DIR}")
+_MISSING_SCRIPT = re.compile(r"no such file|can't open", re.IGNORECASE)
 
 DEFAULT_HOOK_TIMEOUT = 60
 MAX_HOOK_TIMEOUT = 600
@@ -70,7 +103,12 @@ class HookConfigError(ValueError):
 @dataclass
 class HookCommand:
     command: str
-    timeout: int = DEFAULT_HOOK_TIMEOUT
+    timeout: float = DEFAULT_HOOK_TIMEOUT
+    #: Exec form: the program's arguments. None runs ``command`` in the shell.
+    args: list[str] | None = None
+
+    def label(self) -> str:
+        return self.command if self.args is None else " ".join([self.command, *self.args])
 
 
 @dataclass
@@ -95,6 +133,10 @@ class HookResult:
     exit_code: int | None = None
     output: str = ""
     message: str = ""
+    #: From the JSON output: a message for the user, and ``continue: false``.
+    system_message: str = ""
+    stop: bool = False
+    stop_reason: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -122,10 +164,18 @@ def _parse_command(event: str, index: int, raw: Any) -> HookCommand:
     command = raw.get("command")
     if not isinstance(command, str) or not command.strip():
         raise HookConfigError(f"{where}: 'command' must be a non-empty string")
-    timeout = raw.get("timeout", DEFAULT_HOOK_TIMEOUT)
+    args = raw.get("args")
+    if args is not None and (not isinstance(args, list) or not all(isinstance(a, str) for a in args)):
+        raise HookConfigError(f"{where}: 'args' must be a list of strings")
+    for name in UNSUPPORTED_FIELDS:
+        if raw.get(name):
+            raise HookConfigError(f"{where}: {name!r} is not supported; remove it")
+    if raw.get("onFailure") not in (None, "continue"):
+        raise HookConfigError(f"{where}: 'onFailure' only supports 'continue'")
+    timeout = raw.get("timeout", HOOK_EVENTS[event].get("timeout", DEFAULT_HOOK_TIMEOUT))
     if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not (0 < timeout <= MAX_HOOK_TIMEOUT):
-        raise HookConfigError(f"{where}: 'timeout' must be a number of seconds between 1 and {MAX_HOOK_TIMEOUT}")
-    return HookCommand(command=command, timeout=int(timeout))
+        raise HookConfigError(f"{where}: 'timeout' must be a number of seconds, more than 0 and at most {MAX_HOOK_TIMEOUT}")
+    return HookCommand(command=command, timeout=timeout, args=args)
 
 
 def parse_hooks_config(data: Any) -> dict[str, list[HookMatcher]]:
@@ -185,33 +235,85 @@ def load_hooks(path: str | None = None) -> dict[str, list[HookMatcher]]:
 def matching_commands(config: dict[str, list[HookMatcher]], event: str, subject: str) -> list[HookCommand]:
     commands: list[HookCommand] = []
     for entry in config.get(event, []):
-        if entry.matches(subject):
+        if not HOOK_EVENTS[event].get("matcher", True) or entry.matches(subject):
             commands.extend(entry.hooks)
     return commands
 
 
-def _run_command_blocking(command: HookCommand, stdin_text: str, cwd: str, env: dict) -> tuple[int | None, str, str, bool]:
+def _start(command: HookCommand, cwd: str, env: dict) -> subprocess.Popen:
     kwargs: dict[str, Any] = {}
     if sys.platform == "win32":
         # No console window flashes up from the desktop app.
         kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    else:
+        # Its own group, so stopping it also stops what it started.
+        kwargs["start_new_session"] = True
+    target: Any = command.command
+    if command.args is not None:
+        target = [command.command, *command.args]
+        for placeholder in _PLACEHOLDERS:
+            target = [part.replace(placeholder, cwd) for part in target]
+        program = shutil.which(target[0], path=env.get("PATH"))
+        if program is None and not os.path.dirname(target[0]):
+            raise FileNotFoundError(f"no program named {target[0]!r} on PATH")
+        target[0] = program or target[0]
+    return subprocess.Popen(
+        target, shell=command.args is None, cwd=cwd, env=env,
+        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        **utf8_text_kwargs(), **kwargs,
+    )
+
+
+async def _run_command(command: HookCommand, stdin_text: str, cwd: str, env: dict) -> tuple[int | None, str, str]:
+    """Exit code (None: stopped at its timeout), standard output and standard error.
+
+    Cancelling the caller stops the command: an interrupted turn must not wait
+    for, or leave behind, a hook that hangs.
+    """
+    proc = _start(command, cwd, env)
     try:
-        done = subprocess.run(
-            command.command,
-            shell=True,
-            input=stdin_text,
-            capture_output=True,
-            timeout=command.timeout,
-            cwd=cwd,
-            env=env,
-            **utf8_text_kwargs(),
-            **kwargs,
-        )
-    except subprocess.TimeoutExpired as exc:
-        out = exc.stdout if isinstance(exc.stdout, str) else ""
-        err = exc.stderr if isinstance(exc.stderr, str) else ""
-        return None, out, err, True
-    return done.returncode, done.stdout or "", done.stderr or "", False
+        out, err = await asyncio.to_thread(proc.communicate, stdin_text, command.timeout)
+    except subprocess.TimeoutExpired:
+        await asyncio.to_thread(kill_process_tree, proc)
+        await asyncio.to_thread(proc.wait)
+        return None, "", ""
+    except asyncio.CancelledError:
+        kill_process_tree(proc)
+        raise
+    return proc.returncode, out or "", err or ""
+
+
+def _read_json_output(event: str, output: str, result: HookResult) -> None:
+    """Apply the JSON object a hook printed to its *result*; plain text stays as it is."""
+    if not (output.startswith("{") and output.endswith("}")):
+        return
+    result.output = ""
+    try:
+        data = json.loads(output)
+    except ValueError as exc:
+        result.outcome, result.message = "error", f"printed invalid JSON: {exc}"
+        return
+    specific = data.get("hookSpecificOutput") or {}
+    texts = {
+        "reason": data.get("reason"), "stopReason": data.get("stopReason"),
+        "systemMessage": data.get("systemMessage"),
+        "additionalContext": specific.get("additionalContext") if isinstance(specific, dict) else specific,
+    }
+    wrong = next((name for name, value in texts.items() if value is not None and not isinstance(value, str)), None)
+    if wrong is None and data.get("decision") not in (None, "block"):
+        wrong = "decision"
+    if wrong is None and not isinstance(data.get("continue", True), bool):
+        wrong = "continue"
+    if wrong is not None:
+        result.outcome, result.message = "error", f"printed JSON with an invalid {wrong!r}"
+        return
+    result.output = (texts["additionalContext"] or "").strip()
+    result.system_message = (texts["systemMessage"] or "").strip()
+    result.stop = data.get("continue", True) is False
+    result.stop_reason = (texts["stopReason"] or "").strip()
+    if data.get("decision") == "block":
+        result.outcome = "blocked"
+        result.message = (texts["reason"] or "").strip() or "the hook blocked without giving a reason"
 
 
 async def run_hooks(
@@ -240,43 +342,48 @@ async def run_hooks(
     env = dict(os.environ)
     env["OPALABOTCLI_HOOK_EVENT"] = event
     env["OPALABOTCLI_PROJECT_DIR"] = workdir
-    blockable = HOOK_EVENTS[event]["blockable"]
+    env["CLAUDE_PROJECT_DIR"] = workdir
+    spec = HOOK_EVENTS[event]
 
     results: list[HookResult] = []
     for command in commands:
         try:
-            code, out, err, timed_out = await asyncio.to_thread(
-                _run_command_blocking, command, stdin_text, workdir, env,
-            )
+            code, out, err = await _run_command(command, stdin_text, workdir, env)
         except OSError as exc:
-            results.append(HookResult(event, command.command, "error", None, "", f"could not start: {exc}"))
+            results.append(HookResult(event, command.label(), "error", None, "", f"could not start: {exc}"))
             continue
         err = err.strip()
-        if timed_out:
+        if code is None:
             results.append(HookResult(
-                event, command.command, "timeout", None, "",
-                f"did not finish within {command.timeout} s and was stopped",
+                event, command.label(), "timeout", None, "",
+                f"did not finish within {command.timeout:g} s and was stopped",
             ))
             continue
         if code == 0:
             output = out.strip()
             if len(output) > MAX_HOOK_OUTPUT_CHARS:
                 results.append(HookResult(
-                    event, command.command, "error", code, "",
+                    event, command.label(), "error", code, "",
                     f"printed {len(output)} characters; output over {MAX_HOOK_OUTPUT_CHARS} is not used",
                 ))
                 continue
-            results.append(HookResult(event, command.command, "ok", code, output, ""))
+            result = HookResult(event, command.label(), "ok", code, output, "")
+            if spec.get("json"):
+                _read_json_output(event, output, result)
+            results.append(result)
+            if result.outcome == "blocked" or result.stop:
+                break
             continue
-        if code == BLOCKING_EXIT_CODE and blockable:
+        missing = event == "Stop" and not out.strip() and _MISSING_SCRIPT.search(err)
+        if code == BLOCKING_EXIT_CODE and spec["blockable"] and not missing:
             results.append(HookResult(
-                event, command.command, "blocked", code, "",
+                event, command.label(), "blocked", code, "",
                 err or "the hook exited with code 2 without giving a reason",
             ))
             # Nothing after a block runs: the event is not going to happen.
             break
         results.append(HookResult(
-            event, command.command, "error", code, "",
+            event, command.label(), "error", code, "",
             err or f"exited with code {code}",
         ))
     return results
@@ -289,5 +396,5 @@ def describe_hooks(config: dict[str, list[HookMatcher]]) -> list[str]:
         for entry in config[event]:
             matcher = entry.matcher.strip() or "*"
             for command in entry.hooks:
-                lines.append(f"{event} [{matcher}] {command.command} (timeout {command.timeout} s)")
+                lines.append(f"{event} [{matcher}] {command.label()} (timeout {command.timeout:g} s)")
     return lines

@@ -301,8 +301,13 @@ Add:
   its approval requests to `session/request_permission`.
 - Reading MCP server `instructions` (§6). Done.
 - Turn hooks in Claude Code's format (`UserPromptSubmit`, `Stop`,
-  `SessionEnd`, exec form), so terminal sessions get the GUI's checkpoints.
-  Today `hooks.py` knows only `PreCompact` and `PostCompact`.
+  `SessionEnd`, exec form), so terminal sessions get the GUI's checkpoints. Done.
+  `session_id` is the chat's id and there is no `transcript_path`. As in Claude
+  Code, an interrupted or failed turn runs no `Stop`: the next
+  `UserPromptSubmit` or `SessionEnd` of the session closes it. The first two run
+  in ACP turns too, with the ACP session id as `session_id`; a GUI that takes
+  those checkpoints itself (§3.3) ignores hooks of its own sessions. `SessionEnd`
+  runs in the terminal only, and not when its window is closed or it is killed.
 - Plugin directory support (hooks + MCP servers + skills) in the same layout as
   Claude Code's, so the GUI installs one plugin for both.
 - Images and files in the interactive mode (`@path`, pasting an image).

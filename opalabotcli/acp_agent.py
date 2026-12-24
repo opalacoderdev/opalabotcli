@@ -54,6 +54,7 @@ import acp
 from acp import schema
 
 from . import __version__
+from .answer_text import text_after, unfold_progress
 from .i18n import _
 from .text_files import TextFileError
 
@@ -247,37 +248,13 @@ class AcpEventTranslator:
     def _agent_response(self, payload: dict) -> None:
         """The final answer: only what the stream did not already show (one text channel)."""
         response = unfold_progress(str(payload.get("response") or "")).strip()
-        remainder = _text_after(response, self.streamed_text)
+        remainder = text_after(response, self.streamed_text)
         if remainder is None:
             # Not what was streamed (a correction rewrote it): the whole answer.
             remainder = "\n\n" + response
         if remainder.strip():
             self.streamed_text += remainder
             self.message(remainder)
-
-
-def _text_after(text: str, start: str) -> str | None:
-    """What *text* says after *start*, None when it does not begin with it.
-
-    Compared without white space: the engine joins the parts of an answer with
-    blank lines that the stream did not carry.
-    """
-    wanted = "".join(start.split())
-    if not "".join(text.split()).startswith(wanted):
-        return None
-    left, position = len(wanted), 0
-    while left:
-        left -= not text[position].isspace()
-        position += 1
-    rest = text[position:]
-    return rest.lstrip() if start[-1:].isspace() else rest
-
-
-def unfold_progress(text: str) -> str:
-    """*text* with the desktop chat's collapsed progress block as plain text."""
-    from .agent_stdin import PROGRESS_FENCE_LANG
-
-    return re.sub(rf"\A\s*```{PROGRESS_FENCE_LANG}\n(.*?)\n```", r"\1", text, count=1, flags=re.DOTALL)
 
 
 # ─── Prompt content ──────────────────────────────────────────────────────────

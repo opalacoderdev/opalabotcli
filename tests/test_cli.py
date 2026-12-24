@@ -602,6 +602,18 @@ def test_the_streamed_answer_is_not_printed_twice():
     assert out.count("The result is 42.") == 1
 
 
+def test_text_streamed_before_the_last_answer_is_not_printed_twice():
+    """The final response folds it into a progress block, which the stream did not show as one."""
+    out, _ = _render([
+        {"event": "stream_chunk", "content": "I will look."},
+        {"event": "stream_chunk", "content": "It is 42."},
+        {"event": "agent_response",
+         "response": "```opalabot-progress\nI will look.\n```\n\nIt is 42."},
+    ])
+    assert out.count("I will look.") == 1 and out.count("It is 42.") == 1
+    assert "opalabot-progress" not in out
+
+
 def test_a_final_response_the_stream_never_showed_is_printed():
     out, _ = _render([{"event": "agent_response", "response": "Done."}])
     assert "Done." in out

@@ -1692,7 +1692,7 @@ def create_pptx_file(path: str, slides_json: str, title: str = "") -> str:
 
 import platform
 from .external_tools import environment_with_managed_tools
-from .subprocess_utils import utf8_text_kwargs
+from .subprocess_utils import kill_process_tree, utf8_text_kwargs
 
 _os_info = f"{platform.system()} ({platform.release()})"
 
@@ -1900,25 +1900,6 @@ def _fit_command_output(text: str, stream: str) -> str:
     )
 
 
-def _kill_process_tree(proc: subprocess.Popen) -> None:
-    try:
-        if os.name == "nt":
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                capture_output=True, stdin=subprocess.DEVNULL, timeout=15,
-            )
-        else:
-            import signal
-
-            os.killpg(proc.pid, signal.SIGKILL)
-    except (OSError, subprocess.SubprocessError):
-        pass
-    try:
-        proc.kill()
-    except OSError:
-        pass
-
-
 def _run_captured(command: str, timeout_seconds, shell: str | None = None) -> str:
     """Run *command* in the project through the shell and report it as the command tools do.
 
@@ -1981,7 +1962,7 @@ def _run_captured(command: str, timeout_seconds, shell: str | None = None) -> st
             )
             out, err, reason = communicate_until(proc, timeout, stop)
             if reason is not None:
-                _kill_process_tree(proc)
+                kill_process_tree(proc)
                 try:
                     out, err = proc.communicate(timeout=10)
                 except subprocess.TimeoutExpired:

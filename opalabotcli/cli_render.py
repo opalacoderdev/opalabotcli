@@ -36,6 +36,7 @@ import shutil
 import sys
 
 from . import terminal as T
+from .answer_text import text_after, unfold_progress
 from .i18n import _
 
 #: Reasoning delimiters a model inlines in its answer. The engine routes the text
@@ -540,30 +541,24 @@ class TerminalEventRenderer:
             T.console.print(f"[dim]{trace}[/dim]", markup=False)
 
     def _on_agent_response(self, data: dict) -> None:
-        response = str(data.get("response") or "").strip()
+        response = unfold_progress(str(data.get("response") or "")).strip()
         if not response:
             self._flush_reflection()
             return
         pending, self._pending_reflection = self._pending_reflection, ""
         if pending and pending not in response:
             self._on_thought({"content": pending})
-        streamed = self.streamed_text.strip()
         self._close_visible_run()
         # One text channel: if the stream already showed this answer, showing it
         # again would duplicate it. Only the difference is worth printing, and
         # only when the stream is a prefix of the final text.
-        # Measured against the stream as printed (only leading space dropped), so
-        # the remainder does not repeat a space the stream already ended with.
-        sent = self.streamed_text.lstrip()
-        base = sent if response.startswith(sent) else streamed
-        if streamed and response.startswith(base):
-            remainder = response[len(base):]
-            if remainder.strip():
-                self._raw(remainder)
-                self._newline()
-            return
-        if streamed == response:
-            return
+        if self.streamed_text.strip():
+            remainder = text_after(response, self.streamed_text)
+            if remainder is not None:
+                if remainder.strip():
+                    self._raw(remainder)
+                    self._newline()
+                return
         self._newline()
         T.console.print(ANSWER_MARKER, end="", markup=False, highlight=False, style="bold")
         self._raw(response)

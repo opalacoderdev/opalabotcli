@@ -22,6 +22,7 @@ from . import CONTRACT_VERSION, __version__
 from .config import DEFAULT_MAX_RETRIES, DEFAULT_MODE, DEFAULT_DB_PATH, DEFAULT_LANG
 from .project import ProjectStore, ProjectData
 from . import terminal as T
+from . import turn_hooks
 from .i18n import _, set_lang
 from rich.markup import escape as _escape
 from .cli_commands import REPLState, _registry
@@ -600,6 +601,23 @@ def _read_prompt(state: REPLState) -> str:
     return raw
 
 
+async def _end_session(project: ProjectData, reason: str) -> None:
+    """Run the `SessionEnd` hooks for the chat the terminal is leaving."""
+    await turn_hooks.run_session_end(project, reason, T.warning)
+
+
+async def _run_command(state: REPLState, cmd: str, rest: list[str]) -> str | None:
+    """Run a command; one that opened another chat ended the session of the last one."""
+    before = state.project
+    left = (before.name, before.current_chat_id)
+    try:
+        return await _registry.dispatch(state, cmd, rest)
+    finally:
+        if (state.project.name, state.project.current_chat_id) != left:
+            new_chat = cmd == "/clear" or (cmd == "/chat" and " ".join(rest).split()[:1] in (["new"], ["create"]))
+            await _end_session(before, "clear" if new_chat else "resume")
+
+
 async def _dispatch_line(state: REPLState, line: str, args, start_turn) -> str | None:
     """Run one line the user sent: a command, a skill, or a message for the agent.
 
@@ -639,7 +657,7 @@ async def _dispatch_line(state: REPLState, line: str, args, start_turn) -> str |
                 else:
                     await start_turn(line)
             return None
-        result = await _registry.dispatch(state, cmd, rest)
+        result = await _run_command(state, cmd, rest)
         if result == "break":
             return "break"
         if result == "resume":
@@ -675,11 +693,14 @@ async def repl_loop(project: ProjectData, store: ProjectStore, args) -> None:
         # The prompt opens at once; the agent stack loads behind it (2.20.8).
         repl = InteractiveRepl(state, args)
         repl.loader = AgentStackLoader().start()
+        reason = "other"
         try:
             await repl.run()
+            reason = "prompt_input_exit"
         finally:
             if repl.attached:
                 cli_render.uninstall()
+            await _end_session(state.project, reason)
         return
 
     from .skill_invocation import invocable_skills
@@ -691,6 +712,7 @@ async def repl_loop(project: ProjectData, store: ProjectStore, args) -> None:
     finally:
         _save_readline_history()
         cli_render.uninstall()
+        await _end_session(state.project, "other")
 
 
 def attach_agent_stack(state: REPLState) -> None:
@@ -1350,6 +1372,7 @@ async def run_once(project: ProjectData, store: ProjectStore, prompt: str, args)
         completed = await run_turn(state, prompt, db_path=args.db)
     finally:
         cli_render.uninstall()
+        await _end_session(state.project, "other")
     return 0 if completed else 130
 
 
@@ -1400,7 +1423,10 @@ async def run_command_once(project: ProjectData, store: ProjectStore, line: str,
         result = await _registry.dispatch(state, cmd, rest)
         if result == "resume":
             T.info(_("cli_resume_starting"))
-            completed = await run_turn(state, "", db_path=args.db, resume_interrupted=True)
+            try:
+                completed = await run_turn(state, "", db_path=args.db, resume_interrupted=True)
+            finally:
+                await _end_session(state.project, "other")
             return 0 if completed else 130
     finally:
         cli_render.uninstall()

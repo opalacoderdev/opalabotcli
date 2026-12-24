@@ -1570,6 +1570,12 @@ alta. Isso vive na janela.
 
 ## cli-models :: Como cadastro um modelo e um provedor pelo terminal?
 
+**O caminho curto** — `/connect` lista os provedores (OpenRouter, OpenCode Go, Anthropic,
+OpenAI, Gemini, DeepSeek, Groq, Mistral, xAI, Ollama ou qualquer servidor compatível com a
+OpenAI), faz o login ou pede a chave, e mostra os modelos que o provedor oferece. Escolha um e
+diga se é para este chat ou o padrão. Uma chave recusada pelo provedor não é gravada. O resto
+desta seção é o mesmo trabalho feito à mão.
+
 Um modelo utilizável são dois registros, e você cria os dois a partir de qualquer
 interface de texto — a sessão `--cli`, o `opalabotcli -p`, o protocolo stdin, ou a caixa de
 comandos deste chat.

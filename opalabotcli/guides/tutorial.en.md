@@ -1513,6 +1513,12 @@ dictation and read-aloud. Those live in the window.
 
 ## cli-models :: How do I register a model and a provider from the terminal?
 
+**The short way** — `/connect` lists the providers (OpenRouter, OpenCode Go, Anthropic,
+OpenAI, Gemini, DeepSeek, Groq, Mistral, xAI, Ollama, or any OpenAI-compatible server),
+signs you in or asks for the key, and shows the models the provider offers. Pick one and
+say whether it is for this chat or the default. A key the provider refuses is not saved.
+The rest of this section is the same work by hand.
+
 A usable model is two records, and you create both from any text front-end — the
 `--cli` session, `opalabotcli -p`, the stdin protocol, or this chat's command box.
 

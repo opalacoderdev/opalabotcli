@@ -36,7 +36,7 @@ This document describes the software architecture and project-level design decis
 
 **ACP, the rest of the profile, done:** config options (`acp_options.py`), slash commands, usage, the session title and the client's files; contract §3.8 has the behaviour. What serves other front-ends too: `text_files.py`, where an editor front-end installs a `TextFileClient` for a turn (`set_text_file_client`) and the text file tools read and write through it -- a failure of the editor is the tool's error, never a silent read of the older file on disk, and a file read that way is recorded as seen by the hash of its text, since unsaved typing does not touch the disk; and `agent_stdin.handle_slash_command(confirm=, refuse=)`, which answers a command's questions directly, lets the front-end decline a command, and cancels the command when the call is cancelled. The settings shared with the REPL commands have one implementation (`cli_commands.main_agent_model`, `catalog_entry`, `chat_effort_levels`; `cli_model_settings.store_model_settings`).
 
-**Not yet done (see the contract §10 and §3.8):** the `/connect` wizard, the CLI's own distribution, a README written for the CLI, a rewrite of the built-in tutorial guide (`opalabot/guides/`) for the CLI, which still describes the desktop app (contract §5) and `keep_awake.py` into long turns, and the local-model choice at first run (contract §13). The Asset Store (skills and MCP plugins) stays; its LaTeX templates left with the desktop app.
+**Not yet done (see the contract §10 and §3.8):** the CLI's own distribution, a README written for the CLI, a rewrite of the built-in tutorial guide (`opalabot/guides/`) for the CLI, which still describes the desktop app (contract §5) and `keep_awake.py` into long turns, and the local-model choice at first run (contract §13). The Asset Store (skills and MCP plugins) stays; its LaTeX templates left with the desktop app.
 
 **Sections below that describe removed components:** 2.3.1, 2.4, 2.5, 2.9, 2.10, 2.11 (the guide), 2.13 and its subsections, 2.14, 2.15, 2.16, 2.17, 2.21, 2.34, and the parts of 2.1 about the HTTP server, the session boundary, Tectonic and the excerpt actions.
 
@@ -1237,6 +1237,14 @@ is up in under 2.5 s, and by the time a question was typed the stack had loaded.
 - **Pasting (`Alt+V`, `Ctrl+V`) saves the image and writes its `@path`**: `<project>/.opalabotcli/attachments/pasted-<hash>.png`. There is one mechanism and no placeholder, so what the message says is what is sent, also when it is recalled from the history.
 - **The clipboard** is read through Win32 on Windows, Windows' PowerShell from WSL, and Pillow elsewhere (`wl-paste` or `xclip` on Linux). Without an image, or without those programs, the status line says so.
 - **Tests**: `tests/test_cli_attachments.py`.
+
+#### 2.20.10 The `/connect` Wizard (`opalabotcli/cli_connect.py`)
+
+- **Provider, access, model, use.** The menu lists `PROVIDERS`: OpenRouter (browser sign-in or a key), OpenCode Go, the providers with a public address in `provider_models.py`, Ollama, and any OpenAI-compatible server. A saved connection to the chosen provider is offered as it is or with its key replaced. The model comes from the provider's own list (`list_provider_models`); more than 20 names are filtered by a piece of the name first. With no default model yet the new one becomes it; otherwise the user chooses this chat, the default, or only registering.
+- **The key is checked before it is stored.** The connection and the model are saved together, after the provider listed its models. Every provider in the menu refused a made-up key there (2026-12-23) except OpenRouter, whose list is public, so `provider_models.check_key` asks its `/key` first. The browser sign-in is the exception: it saves its connection itself. A listed model is not test-run, so one that is not a chat model fails on the first message.
+- **A server of the user's own must be given a key** (any word when it asks for none): a connection without one falls back to `OPENAI_API_KEY`, which would be sent to that server. OpenCode Go does not offer that variable either.
+- `/quickstart` stays the first-run menu, with one ready model per option; its manual option names `/connect`.
+- **Tests**: `tests/test_cli_connect.py`.
 
 #### 2.20.1 Distribution
 

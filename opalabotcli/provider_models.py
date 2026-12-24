@@ -179,6 +179,18 @@ def _api_key_for(connection: Dict[str, Any], provider: str) -> str:
     return os.getenv(get_env_var_for_model(f"{provider}/model") or "", "")
 
 
+def check_key(connection: Dict[str, Any], http: HttpGet | None = None) -> None:
+    """Raise ProviderModelsError when the provider refuses the connection's key.
+
+    Only for OpenRouter, whose model list is public: the other providers refuse
+    a wrong key when asked for their models.
+    """
+    if str(connection.get("provider") or "").strip().lower() != "openrouter":
+        return
+    base = str(connection.get("api_base") or "").strip() or OPENAI_COMPATIBLE_BASES["openrouter"]
+    _get_json(http or _http_get, f"{base.rstrip('/')}/key", _bearer(_api_key_for(connection, "openrouter")))
+
+
 def list_provider_models(connection: Dict[str, Any], http: HttpGet | None = None) -> List[str]:
     """The model ids *connection*'s provider offers, sorted, without repeats.
 

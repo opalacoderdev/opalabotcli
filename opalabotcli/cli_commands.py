@@ -243,7 +243,7 @@ COMMAND_GROUPS: dict[str, tuple[str, ...]] = {
     "help_group_chats": ("/clear", "/resume", "/rename", "/chat", "/effort", "/history",
                          "/compact", "/clear_chat", "/clear_project_data"),
     "help_group_models": (
-        "/quickstart", "/model", "/add-provider", "/add-model", "/models", "/providers",
+        "/connect", "/quickstart", "/model", "/add-provider", "/add-model", "/models", "/providers",
         "/set-provider-field", "/set-model-field", "/remove-provider", "/remove-model",
         "/set-main-model", "/set-worker-model", "/set-team-model", "/set-model-param",
         "/profile", "/num-ctx", "/thinking", "/features", "/temperature",
@@ -1749,6 +1749,7 @@ from . import cli_model_settings  # noqa: E402,F401  (import for side effect)
 from . import cli_connectors  # noqa: E402,F401  (import for side effect)
 from . import cli_plugins  # noqa: E402,F401  (import for side effect)
 from . import cli_quickstart  # noqa: E402,F401  (import for side effect)
+from . import cli_connect  # noqa: E402,F401  (import for side effect)
 
 
 # ─── command aliases (PROJECT_DESIGN 2.20.5) ─────────────────────────────────

@@ -320,7 +320,7 @@ Add:
   path with spaces is written `@"path"`.
 - Connection and model setup: a `/connect` wizard listing providers (OpenRouter
   OAuth, OpenCode Go and the others `provider_models.py` can list), building on
-  `quickstart.py` and `cli_catalog.py`.
+  `quickstart.py` and `cli_catalog.py`. Done: `/connect [provider]`.
 
 Remove: `ide_server.py`, `gui_src/`, the window tools and their prompt text,
 `ide_control.py`, `external_access.py` and the window MCP server

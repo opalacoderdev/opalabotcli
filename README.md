@@ -92,10 +92,10 @@ data folder is only read. The two programs keep separate data folders (`~/.opala
 
 ## Learn more
 
-- `/help` inside the CLI is the most current reference.
+- `/help` inside the CLI lists every command, and `/guide` opens the usage guide.
 - [The guide](opalabotcli/guides/tutorial.en.md) ([Portuguese](opalabotcli/guides/tutorial.pt.md))
-  covers models and providers, prompt profiles, local models, MCP connectors, monitors and
-  agent teams. Parts of it still describe the desktop app; it is being rewritten for the CLI.
+  covers models and providers, prompt profiles, local models, undo, skills, MCP connectors,
+  plugins and hooks, monitors, agent teams and use from an editor.
 - [PROJECT_DESIGN.md](PROJECT_DESIGN.md) explains how it is built and why.
 - Bugs and requests: [issues](https://github.com/opalacoderdev/opalabotcli/issues). Please
   include the command you ran and what it printed.

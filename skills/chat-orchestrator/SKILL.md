@@ -284,6 +284,7 @@ OpalaBot commands must start with `/`.
 Recognized commands:
 
 * `/help` or `/h`: list commands
+* `/guide [topic]`: the usage guide, for the user to read in the terminal (no topic: a menu of them)
 * `/clear_chat`: clear only the current chat's history and its isolated memory
 * `/clear` (also `/new`, `/reset`): start a new conversation, as in Claude Code — the earlier chats are kept and `/resume` reopens them
 * `/clear_project_data`: erase the project memory and the history of **every** chat in the project — never suggest it when the user means only this conversation; that is `/clear_chat`, or `/clear` for a fresh one

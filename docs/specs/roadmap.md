@@ -33,21 +33,27 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - Linux quick start installs Ollama for the user, with no `zstd` program and no sudo.
 - The quick-start model holds the `catalog` tools: it can add providers and models.
 - `/profile`, `/num-ctx`, `/thinking`, `/features`, `/temperature`.
-- README, site, and the terminal sections of the guide.
+- README and site.
+- `/guide`, and the guide rewritten for the CLI in both languages, checked against the
+  program by `tests/test_tutorial.py` (PROJECT_DESIGN §2.11).
 
 ## Next, in order
 
-1. **Rewrite the guide for the CLI** (`opalabotcli/guides/tutorial.{en,pt}.md`). Apart
-   from the `command-line` and `cli-models` sections it still describes the desktop
-   app's window, Settings dialogs and buttons.
-2. **Local model choice** (contract §13): a first-run list of open-licence models, gated
+1. **Local model choice** (contract §13): a first-run list of open-licence models, gated
    by `scripts/agent_bench`. Candidates: Granite 4.0 1B, Qwen3.5 2B, Gemma 4 E2B,
    against the current `lfm2.5-thinking`, which stays the default until then.
-3. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
+2. **Settings that lost their dialog**: the Docker sandbox (`sandbox.json`), image
+   generation (`image_gen.json`), a project's prompt prefix and a connector's OAuth
+   scopes have no command; the guide tells the user to edit the file, or to ask the agent.
+3. **Leftovers of the window**: clicking a monitor's notification, or the tray's "Open
+   OpalaBot", starts `opalabotcli` with no terminal, so nothing shows
+   (`monitors/service.open_chat`); some messages in `i18n.py` still name the window's
+   controls.
+4. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
    `git subtree split --prefix site main -b gh-pages` and a push); decide what to do
    with `bin/tectonic` (57 MB in git); `api_keys.py` and `web_search_config.py` ignore
    `OPALABOTCLI_HOME`; the MCP OAuth client metadata URL is still OpalaBot's.
-4. Then start `opalatex_gui`.
+5. Then start `opalatex_gui`.
 
 ## Working notes
 

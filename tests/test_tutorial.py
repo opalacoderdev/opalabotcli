@@ -4,12 +4,15 @@ Covers the three contracts the feature rests on:
   1. the guide files are the single source of truth and stay in language parity;
   2. the usage guide reaches the orchestrator's system prompt for the tutorial chat
      only, so no other conversation pays context for it;
-  3. the endpoints are idempotent (reopening returns the same chat, not a new welcome)
-     and fail loudly on an unknown topic instead of answering the nearest one.
+  3. `/guide` shows a topic without a model, and refuses an unknown one instead of
+     answering the nearest;
+  4. what the guide tells the user to type exists.
 """
 
+import asyncio
 import json
-from unittest.mock import AsyncMock
+import os
+import re
 
 import pytest
 
@@ -98,10 +101,11 @@ def test_intro_is_present_and_drops_the_file_title(lang):
 def test_guide_covers_the_topics_the_tutorial_promises(lang):
     ids = {t["id"] for t in load_topics(lang)}
     assert {
-        "providers", "models", "settings", "projects",
+        "command-line", "cli-models", "models", "settings", "projects",
         "project-settings", "asset-store", "tools-features",
         "docker-sandbox", "local-models", "local-skills", "cloud-for-big-data",
         "monitors", "skill-pack", "self-config", "prompt-profiles",
+        "undo", "plugins-hooks", "editors",
     } <= ids
 
 
@@ -162,13 +166,6 @@ def test_monitors_topic_clarifies_experimental_status(lang):
     assert "opalabotcli monitors" in answer and "register" not in answer.split("\n\n", 1)[0]
     tools = get_topic("tools-features", lang)["answer"]
     assert "(Experimental)" in tools and ("Monitor Agents" in tools or "Agentes Monitores" in tools)
-
-
-@pytest.mark.parametrize("lang", ["en", "pt"])
-def test_asset_store_topic_covers_skills_and_templates(lang):
-    answer = get_topic("asset-store", lang)["answer"]
-    assert "Skills" in answer or "skills" in answer
-    assert "template" in answer.lower()
 
 
 @pytest.mark.parametrize("lang", ["en", "pt"])
@@ -256,52 +253,6 @@ def test_orchestrator_does_not_load_the_guide_in_other_chats(tmp_path):
     assert "OpalaBot Tutorial (this chat only)" not in agent.system_prompt
 
 
-# ---------------------------------------------------------------------------
-# 3. The endpoints
-# ---------------------------------------------------------------------------
-
-
-async def _post(server, path, payload):
-    await server.route_api(
-        "POST", path, {}, {}, json.dumps(payload).encode("utf-8"), AsyncMock()
-    )
-
-
-# ---------------------------------------------------------------------------
-# 4. The pilot-project skill is generated from the same guide
-# ---------------------------------------------------------------------------
-
-
-@pytest.mark.parametrize("lang", ["en", "pt"])
-def test_external_agents_topic_says_what_is_lost_and_warns_about_the_snap(lang):
-    """External agents work outside OpalaBot's turns: their turns are
-    checkpointed through OpalaBot's plugin, only where OpalaBot has the project
-    open; otherwise undo is up to the agent; their conversations reach the phone
-    only when shared, without tool output; and in the snap they may not work."""
-    en = lang == "en"
-    text = " ".join(get_topic("external-agents", lang)["answer"].split())
-    assert "Review" in text and "checkpoint" in text
-    assert "snap" in text and ".deb" in text
-    # The plugin, installed with the agent's own commands, checkpoints both agents.
-    assert "plugin" in text
-    assert "claude plugin install" in text and "agy plugin install" in text
-    assert ("Agent checkpoint — Claude Code" if en else "Checkpoint do agente — Claude Code") in text
-    assert ("Agent checkpoint — Antigravity CLI" if en else "Checkpoint do agente — Antigravity CLI") in text
-    # Without OpalaBot on the project the turn passes silently; hooks need a trusted folder.
-    assert ("OpalaBot must be open on that project" if en else "O OpalaBot precisa estar aberto naquele projeto") in text
-    assert ("silently, without a checkpoint" if en else "em silêncio, sem checkpoint") in text
-    assert ("folder you trusted" if en else "pasta em que você confiou") in text
-    # The robot button still opens an agent; without the plugin Claude Code is per session.
-    assert ("robot button" if en else "botão de robô") in text and "--mcp-config" in text
-    # The phone: off by default, read-only, no tool output, Google Drive, no deletion when off.
-    assert ("The agents' conversations on your phone" if en else "Conversas dos agentes no celular") in text
-    assert ("does not send tool output" if en else "não envia a saída das ferramentas") in text
-    assert ("read-only" if en else "somente leitura") in text
-    assert ("your Google Drive" if en else "seu Google Drive") in text
-    assert ("Conversations and history" if en else "Conversas e histórico") in text
-    assert ("Remove shared conversations" if en else "Remover conversas compartilhadas") in text
-
-
 @pytest.mark.parametrize("lang", ["en", "pt"])
 def test_agent_teams_topic_clarifies_experimental_status(lang):
     """The user requires marking agent teams as experimental (PROJECT_DESIGN 2.35)."""
@@ -313,3 +264,112 @@ def test_agent_teams_topic_clarifies_experimental_status(lang):
     assert "/set-team-model" in answer and ".opalabotcli/teams/" in answer
     tools = get_topic("tools-features", lang)["answer"]
     assert ("Agent Teams (Experimental)" in tools) or ("Times de Agentes (Experimental)" in tools)
+
+
+# ---------------------------------------------------------------------------
+# 3. /guide
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def guide(monkeypatch, capsys):
+    from opalabotcli import i18n
+    from opalabotcli.cli_guide import cmd_guide
+
+    before = i18n.get_lang()
+
+    def run(*args, lang="en"):
+        i18n.set_lang(lang)
+        asyncio.run(cmd_guide(None, list(args)))
+        return " ".join(capsys.readouterr().out.split())
+
+    yield run
+    i18n.set_lang(before)
+
+
+def test_guide_opens_a_topic_in_the_clis_language(guide):
+    assert "How do I undo what the agent did?" in guide("undo")
+    assert "Como desfaço o que o agente fez?" in guide("undo", lang="pt")
+
+
+def test_guide_offers_every_topic_and_leaving_the_menu_prints_nothing(guide, monkeypatch):
+    offered = []
+
+    async def pick(_title, options, current=None):
+        offered.extend(option[0] for option in options)
+        return None
+
+    monkeypatch.setattr("opalabotcli.terminal.achoose", pick)
+    assert guide() == ""
+    assert offered == [t["id"] for t in load_topics("en")]
+
+
+def test_guide_refuses_an_unknown_topic_and_names_the_known(guide):
+    out = guide("undoo")
+    assert "undoo" in out and "editors" in out
+
+
+# ---------------------------------------------------------------------------
+# 4. What the guide says exists
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_every_command_the_guide_names_exists(lang):
+    """The guide once told people to run `/compile`, which had left the program."""
+    import yaml
+
+    from opalabotcli.cli_commands import _registry
+
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with open(os.path.join(root, "assetstore_sources", "skills", "manifest.yaml"), encoding="utf-8") as f:
+        skills = set(yaml.safe_load(f)["skills"])
+    text = load_guide(lang)
+    named = set(re.findall(r"(?:`|^|`/help )(/[a-z][a-z_-]*)", text, flags=re.MULTILINE))
+    assert len(named) > 40
+    # `/workspace` is a folder in the sandbox.
+    unknown = {name for name in named - {"/workspace"}
+               if name not in _registry and _registry.alias(name) is None and name[1:] not in skills}
+    assert not unknown
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_every_parameter_and_group_the_guide_names_exists(lang):
+    from opalabotcli.config import _MODEL_PARAMS_SCHEMA
+    from opalabotcli.prompt_profiles import FEATURE_IDS
+
+    text = load_guide(lang)
+    listed = get_topic("project-settings", lang)["answer"].split("\n- ")[1:]
+    parameters = {name for item in listed for name in re.findall(r"`([a-z_]+)", item.split("—")[0])}
+    parameters |= set(re.findall(r"/set-model-param ([a-z_]+)", text))
+    assert "auto_compact_threshold" in parameters and parameters <= set(_MODEL_PARAMS_SCHEMA)
+    table = re.findall(r"^\| `([a-z_]+)` \|", get_topic("tools-features", lang)["answer"], flags=re.MULTILINE)
+    assert table == list(FEATURE_IDS)
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_every_topic_the_guide_points_to_exists(lang):
+    questions = {t["question"] for t in load_topics(lang)}
+    text = " ".join(load_guide(lang).split())
+    pointed = set(re.findall(r"(?<!\*)\*([A-Z][^*\"]+\?)\*(?!\*)", text))
+    assert len(pointed) >= 10 and pointed <= questions
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_the_json_examples_are_valid_and_the_hook_is_accepted(lang, tmp_path, monkeypatch):
+    from opalabotcli import hooks
+
+    monkeypatch.setenv("OPALABOTCLI_HOME", str(tmp_path))
+    examples = [json.loads(e) for e in re.findall(r"```json\n(.+?)```", load_guide(lang), flags=re.DOTALL)]
+    [hook] = [e for e in examples if "hooks" in e]
+    (tmp_path / "hooks.json").write_text(json.dumps(hook), encoding="utf-8")
+    loaded = hooks.load_hooks()
+    assert "Stop" in str(loaded)
+
+
+@pytest.mark.parametrize("lang", ["en", "pt"])
+def test_the_guide_no_longer_describes_the_window(lang):
+    text = load_guide(lang)
+    for word in ("ActivityBar", "SyncTeX", "Tectonic", "Edit Models", "Editar Modelos", "LaTeX", "Asset Store",
+                 "Project Settings", "Configurações do Projeto"):
+        assert word not in text, word

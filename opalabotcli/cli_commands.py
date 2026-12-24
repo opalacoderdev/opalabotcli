@@ -237,7 +237,7 @@ _registry = CommandRegistry()
 #: explicit and does not depend on which module imported first. A command
 #: missing from this map is a bug the help would hide, so a test fails on it.
 COMMAND_GROUPS: dict[str, tuple[str, ...]] = {
-    "help_group_session": ("/help", "/mode", "/cost", "/usage", "/hooks", "/continue", "/alias",
+    "help_group_session": ("/help", "/guide", "/mode", "/cost", "/usage", "/hooks", "/continue", "/alias",
                            "/thoughts", "/tools", "/exit"),
     "help_group_projects": ("/project", "/list", "/load", "/delete"),
     "help_group_chats": ("/clear", "/resume", "/rename", "/chat", "/effort", "/history",
@@ -1750,6 +1750,7 @@ from . import cli_connectors  # noqa: E402,F401  (import for side effect)
 from . import cli_plugins  # noqa: E402,F401  (import for side effect)
 from . import cli_quickstart  # noqa: E402,F401  (import for side effect)
 from . import cli_connect  # noqa: E402,F401  (import for side effect)
+from . import cli_guide  # noqa: E402,F401  (import for side effect)
 
 
 # ─── command aliases (PROJECT_DESIGN 2.20.5) ─────────────────────────────────

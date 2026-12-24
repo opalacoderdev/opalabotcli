@@ -100,6 +100,8 @@ class Connector:
     #: The catalog entry this connector was created from (`presets.py`), if any.
     #: A preset may supply the OAuth client OpalaBot ships for its service.
     preset: str = ""
+    #: The plugin that brings this server; '' for a registered one.
+    plugin: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -318,13 +320,41 @@ class use_session_connectors:
             _SESSION_CONNECTORS.update(self._previous)
 
 
+#: The servers of the installed plugins (`plugin_servers.sync`), also in memory only.
+_PLUGIN_CONNECTORS: dict[str, Connector] = {}
+
+
+def set_plugin_connectors(connectors: Iterable[Connector]) -> None:
+    with _LOCK:
+        _PLUGIN_CONNECTORS.clear()
+        _PLUGIN_CONNECTORS.update({connector.id: connector for connector in connectors})
+
+
+def plugin_connectors() -> list[Connector]:
+    with _LOCK:
+        return list(_PLUGIN_CONNECTORS.values())
+
+
+def _refuse_plugin_connector(connector_id: str) -> None:
+    connector = _PLUGIN_CONNECTORS.get(connector_id)
+    if connector is not None:
+        raise ConnectorError(
+            f"'{connector_id}' belongs to the plugin '{connector.plugin}': change it with /plugins."
+        )
+
+
+def is_registered(connector_id: str) -> bool:
+    """Whether the user registered it, rather than the session or a plugin bringing it."""
+    return connector_id not in _SESSION_CONNECTORS and connector_id not in _PLUGIN_CONNECTORS
+
+
 def is_session_connector(connector_id: str) -> bool:
     return connector_id in _SESSION_CONNECTORS
 
 
 def list_connectors() -> list[Connector]:
     with _LOCK:
-        return _read_all() + list(_SESSION_CONNECTORS.values())
+        return _read_all() + list(_PLUGIN_CONNECTORS.values()) + list(_SESSION_CONNECTORS.values())
 
 
 def get_connector(connector_id: str) -> Connector:
@@ -450,6 +480,7 @@ def update_connector(connector_id: str, data: dict) -> tuple[Connector, bool]:
     catalog: it described a different server.
     """
     with _LOCK:
+        _refuse_plugin_connector(connector_id)
         connectors = _read_all()
         for index, current in enumerate(connectors):
             if current.id != connector_id:
@@ -471,6 +502,7 @@ def update_connector(connector_id: str, data: dict) -> tuple[Connector, bool]:
 
 def delete_connector(connector_id: str) -> None:
     with _LOCK:
+        _refuse_plugin_connector(connector_id)
         connectors = _read_all()
         remaining = [c for c in connectors if c.id != connector_id]
         if len(remaining) == len(connectors):
@@ -479,14 +511,14 @@ def delete_connector(connector_id: str) -> None:
 
 
 def save_catalog(connector_id: str, tools: list[dict], instructions: str = "") -> Connector:
-    """Record the server's tools and instructions (in memory for a session connector)."""
+    """Record the server's tools and instructions (in memory unless it is registered)."""
     with _LOCK:
-        session_connector = _SESSION_CONNECTORS.get(connector_id)
-        if session_connector is not None:
-            session_connector.tools = list(tools)
-            session_connector.instructions = instructions
-            session_connector.tools_refreshed_at = time.time()
-            return session_connector
+        in_memory = _SESSION_CONNECTORS.get(connector_id) or _PLUGIN_CONNECTORS.get(connector_id)
+        if in_memory is not None:
+            in_memory.tools = list(tools)
+            in_memory.instructions = instructions
+            in_memory.tools_refreshed_at = time.time()
+            return in_memory
         connectors = _read_all()
         for connector in connectors:
             if connector.id == connector_id:

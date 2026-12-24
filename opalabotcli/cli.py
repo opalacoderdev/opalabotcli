@@ -1502,6 +1502,10 @@ def main() -> None:
         from .acp_agent import main as acp_main
 
         sys.exit(acp_main(sys.argv[2:]))
+    if sys.argv[1:2] == ["plugin"]:
+        from .cli_plugins import main as plugin_main
+
+        sys.exit(plugin_main(sys.argv[2:]))
     if sys.argv[1:2] == ["import"]:
         from .legacy_import import main as import_main
 

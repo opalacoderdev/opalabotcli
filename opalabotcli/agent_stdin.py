@@ -864,7 +864,7 @@ def _mark_turn_without_answer(resp_obj, response: str) -> str:
     return f"{response}\n\n{marker}"
 
 
-def _report_hook(message: str) -> None:
+def _report_warning(message: str) -> None:
     print_event("warning", {"message": message})
 
 
@@ -879,11 +879,11 @@ async def _run_stop_hooks(agent, response, thought_chunks, meta_overrides, resp_
 
     for count in range(MAX_STOP_CONTINUATIONS + 1):
         answer = str(getattr(resp_obj, "final_text", "") or "") or response
-        instruction = await run_stop_hooks(current_project, answer, _report_hook, active=count > 0)
+        instruction = await run_stop_hooks(current_project, answer, _report_warning, active=count > 0)
         if not instruction:
             break
         if count == MAX_STOP_CONTINUATIONS:
-            _report_hook(_("stop_hook_limit", count=count))
+            _report_warning(_("stop_hook_limit", count=count))
             break
         print_event("info", {"message": _("stop_hook_continues", reason=instruction)})
         # System role: the hook speaks, not the user (PROJECT_DESIGN 2.6).
@@ -895,7 +895,7 @@ async def _run_stop_hooks(agent, response, thought_chunks, meta_overrides, resp_
             agent, following, thought_chunks, meta_overrides, next_obj
         )
         if not following:
-            _report_hook(_("stop_hook_no_answer"))
+            _report_warning(_("stop_hook_no_answer"))
             break
         next_obj = next_obj.model_copy(update={
             "narration": [response, *(getattr(next_obj, "narration", None) or [])],
@@ -2677,11 +2677,26 @@ async def handle_run(data: dict):
     _unattended_monitor = monitor or None
     _unattended_monitor_id = monitor_id or None
     try:
+        await _open_plugin_servers(data)
         return await _handle_run(data)
     finally:
         _unattended_monitor = None
         _unattended_monitor_id = None
         _release_turn_lease(lease)
+
+
+async def _open_plugin_servers(data: dict) -> None:
+    """Connect the plugins' MCP servers: the agent is built with the tools they list."""
+    from opalabotcli import agent_plugins as plugins
+    from opalabotcli.connectors import plugin_servers
+    from opalabotcli.connectors.store import ConnectorStoreError
+
+    plugins.report_broken(_report_warning)
+    path = data.get("project_path") or getattr(current_project, "project_path", "") or os.getcwd()
+    try:
+        await plugin_servers.sync(path, _report_warning)
+    except ConnectorStoreError as exc:
+        _report_warning(str(exc))
 
 
 async def _handle_run(data: dict):
@@ -2753,7 +2768,7 @@ async def _handle_run(data: dict):
 
         try:
             verdict = await run_prompt_hooks(
-                current_project, str(raw_prompt or ""), _report_hook,
+                current_project, str(raw_prompt or ""), _report_warning,
                 resumed=bool(data.get("resume_interrupted")),
             )
             refusal = _translate("prompt_blocked_by_hook", reason=verdict.blocked) if verdict.blocked else ""

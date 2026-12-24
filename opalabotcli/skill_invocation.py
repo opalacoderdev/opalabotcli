@@ -27,7 +27,7 @@ from .skills import (
 )
 
 #: `/name`, then optional arguments separated by whitespace (newlines included).
-_INVOCATION = re.compile(r"^/([A-Za-z0-9][A-Za-z0-9_.-]*)(?:\s+(.*?))?\s*$", re.DOTALL)
+_INVOCATION = re.compile(r"^/([A-Za-z0-9][A-Za-z0-9_.-]*(?::[A-Za-z0-9][A-Za-z0-9_.-]*)?)(?:\s+(.*?))?\s*$", re.DOTALL)
 
 #: Placeholder Claude Code replaces with the arguments inside a skill's body.
 ARGUMENTS_PLACEHOLDER = "$ARGUMENTS"

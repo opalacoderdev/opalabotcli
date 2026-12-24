@@ -80,25 +80,25 @@ class GatedConnectorCaller:
         return result
 
 
-def _enabled_connectors(session_only: bool = False) -> list[store.Connector]:
+def _enabled_connectors(registered: bool = True) -> list[store.Connector]:
     try:
         return [c for c in store.list_connectors() if c.enabled and store.active_tool_specs(c)
-                and (not session_only or store.is_session_connector(c.id))]
+                and (registered or not store.is_registered(c.id))]
     except store.ConnectorStoreError as exc:
         # The Connectors panel shows this error; the chat keeps working without them.
         log.warning("%s", exc)
         return []
 
 
-def build_connector_tools(*, session_only: bool = False) -> list[Any]:
+def build_connector_tools(*, registered: bool = True) -> list[Any]:
     """The tools of every enabled connector, as agent Blocks.
 
-    With *session_only*, those of the servers the front-end handed to this
-    session: what a model without the ``connectors`` feature holds, since the
-    front-end asked for them explicitly.
+    Without *registered*, only the servers the front-end handed to this session
+    and those of the installed plugins: what a model without the ``connectors``
+    feature holds, since someone asked for each of them here explicitly.
     """
     tools: list[Any] = []
-    for connector in _enabled_connectors(session_only):
+    for connector in _enabled_connectors(registered):
         specs = []
         for raw in store.active_tool_specs(connector):
             try:
@@ -161,17 +161,18 @@ def _server_instructions(connectors) -> str:
     )
 
 
-def connectors_prompt_block(*, session_only: bool = False) -> str:
+def connectors_prompt_block(*, registered: bool = True) -> str:
     """The system-prompt section describing the connected services ('' when none).
 
-    *session_only* as in `build_connector_tools`.
+    *registered* as in `build_connector_tools`.
     """
-    connectors = _enabled_connectors(session_only)
+    connectors = _enabled_connectors(registered)
     if not connectors:
         return ""
     lines = "\n".join(
         f"- **{c.name}**: tools named `{tool_prefix(c.id)}<tool>`"
         + (" (provided by the program this chat is open in)" if store.is_session_connector(c.id) else "")
+        + (f" (from the plugin {c.plugin})" if c.plugin else "")
         for c in connectors
     )
     return (

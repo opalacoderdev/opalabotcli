@@ -338,6 +338,7 @@ When the user asks you to add, configure or switch a provider or model, do it yo
 * `/compile [file.tex]`: compile the project with Tectonic *(command-line interface only)*
 * `/monitors [list|info|pause|resume|cancel|test]`: manage the background monitors, the same as `opalabotcli monitors` *(command-line interface only)*
 * `/connectors [list|add|add-stdio|connect|disconnect|tools|on|off|approval|remove]` (also `/mcp`): manage the MCP connectors, external services whose tools you can use; in the desktop app the same is done in the Connectors panel *(command-line interface only)*
+* `/plugins [list|install <folder>|remove|on|off|approval <name> ...]`: manage plugins, folders in Claude Code's layout that bring hooks, MCP servers and skills *(command-line interface only)*
 * `/exit` or `/quit`: exit OpalaBot
 
 If the user types a command without `/`, guide them to use the slashed form in normal text instead of executing or guessing.

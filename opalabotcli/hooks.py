@@ -37,7 +37,8 @@ Exit codes, as in Claude Code:
   other failure.
   A ``Stop`` hook whose script is missing also ends with 2 (``python gone.py``):
   with nothing on standard output and "No such file" or "can't open" on standard
-  error it is a non-blocking error, as in Claude Code.
+  error it is a non-blocking error, as in Claude Code, and so for any hook of a
+  plugin.
 - anything else, a timeout, or a command that cannot start: a non-blocking
   error. It is reported to the user and the event goes on.
 
@@ -106,9 +107,15 @@ class HookCommand:
     timeout: float = DEFAULT_HOOK_TIMEOUT
     #: Exec form: the program's arguments. None runs ``command`` in the shell.
     args: list[str] | None = None
+    #: The plugin that brings this hook and its folder; '' for the user's own.
+    plugin: str = ""
+    plugin_root: str = ""
+
+    def command_line(self) -> str:
+        return self.command if self.args is None else " ".join([self.command, *self.args])
 
     def label(self) -> str:
-        return self.command if self.args is None else " ".join([self.command, *self.args])
+        return f"plugin {self.plugin}: {self.command_line()}" if self.plugin else self.command_line()
 
 
 @dataclass
@@ -232,6 +239,17 @@ def load_hooks(path: str | None = None) -> dict[str, list[HookMatcher]]:
         raise HookConfigError(f"{path} is invalid: {exc}") from exc
 
 
+def active_hooks() -> dict[str, list[HookMatcher]]:
+    """The user's hooks followed by those of the plugins in use (`agent_plugins.py`)."""
+    from . import agent_plugins as plugins
+
+    merged = {event: list(matchers) for event, matchers in load_hooks().items()}
+    for plugin in plugins.active():
+        for event, matchers in plugin.hooks.items():
+            merged.setdefault(event, []).extend(matchers)
+    return merged
+
+
 def matching_commands(config: dict[str, list[HookMatcher]], event: str, subject: str) -> list[HookCommand]:
     commands: list[HookCommand] = []
     for entry in config.get(event, []):
@@ -248,9 +266,21 @@ def _start(command: HookCommand, cwd: str, env: dict) -> subprocess.Popen:
     else:
         # Its own group, so stopping it also stops what it started.
         kwargs["start_new_session"] = True
+    variables: dict[str, str] = {}
+    if command.plugin:
+        from .agent_plugins import path_variables, resolve_paths
+
+        variables = path_variables(command.plugin, command.plugin_root)
+        os.makedirs(variables["CLAUDE_PLUGIN_DATA"], exist_ok=True)
+        env = {**env, **variables}
     target: Any = command.command
+    if command.args is None and sys.platform == "win32":
+        # `sh` expands these itself, inside the quotes the hook wrote; `cmd` does not.
+        target = resolve_paths(target, variables) if variables else target
     if command.args is not None:
         target = [command.command, *command.args]
+        if variables:
+            target = [resolve_paths(part, variables) for part in target]
         for placeholder in _PLACEHOLDERS:
             target = [part.replace(placeholder, cwd) for part in target]
         program = shutil.which(target[0], path=env.get("PATH"))
@@ -332,7 +362,7 @@ async def run_hooks(
     """
     if event not in HOOK_EVENTS:
         raise ValueError(f"Unknown hook event: {event}")
-    config = load_hooks() if config is None else config
+    config = active_hooks() if config is None else config
     commands = matching_commands(config, event, subject)
     if not commands:
         return []
@@ -374,7 +404,7 @@ async def run_hooks(
             if result.outcome == "blocked" or result.stop:
                 break
             continue
-        missing = event == "Stop" and not out.strip() and _MISSING_SCRIPT.search(err)
+        missing = (event == "Stop" or command.plugin) and not out.strip() and _MISSING_SCRIPT.search(err)
         if code == BLOCKING_EXIT_CODE and spec["blockable"] and not missing:
             results.append(HookResult(
                 event, command.label(), "blocked", code, "",

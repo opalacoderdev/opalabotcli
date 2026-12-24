@@ -145,7 +145,7 @@ def build_bundle(*, connector_ids: list[str] | None = None, monitor_ids: list[st
     notes: list[str] = []
     connectors: list[dict] = []
     if include_connectors:
-        available = {c.id: c for c in cstore.list_connectors()}
+        available = {c.id: c for c in cstore.list_connectors() if cstore.is_registered(c.id)}
         if connector_ids is None:
             chosen = list(available.values())
         else:

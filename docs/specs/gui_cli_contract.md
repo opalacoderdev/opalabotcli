@@ -309,7 +309,13 @@ Add:
   those checkpoints itself (§3.3) ignores hooks of its own sessions. `SessionEnd`
   runs in the terminal only, and not when its window is closed or it is killed.
 - Plugin directory support (hooks + MCP servers + skills) in the same layout as
-  Claude Code's, so the GUI installs one plugin for both.
+  Claude Code's, so the GUI installs one plugin for both. Done:
+  `opalabotcli plugin install <folder> [--yes] [--approval mode]`, `plugin list
+  --json`, `plugin remove|on|off <name>`. `--yes` is for a GUI that already showed
+  the user the commands. The plugin's MCP server starts in the project's folder
+  with `CLAUDE_PROJECT_DIR` set, and its tools ask at every call unless the
+  approval is `mode`. In an ACP session that was given the same server (same
+  command and arguments), the plugin's copy is not started.
 - Images and files in the interactive mode (`@path`, pasting an image).
 - Connection and model setup: a `/connect` wizard listing providers (OpenRouter
   OAuth, OpenCode Go and the others `provider_models.py` can list), building on

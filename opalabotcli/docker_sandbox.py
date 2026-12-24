@@ -111,11 +111,13 @@ def _skill_mount_target(directory: str) -> str:
 
 def _skill_mounts(project_root: str) -> list[BindMount]:
     """Read-only mounts for the skill folders outside the project, so their scripts run."""
+    from . import agent_plugins as plugins
     from .skills import skill_search_dirs
 
     return [
         BindMount(directory, _skill_mount_target(directory), readonly=True)
-        for directory in skill_search_dirs(project_root)
+        # A plugin's skills may use any file of the plugin, so its whole folder is mounted.
+        for directory in [*skill_search_dirs(project_root), *(p.dir for p in plugins.active() if p.skill_dirs)]
         if os.path.isdir(directory) and not _is_within(directory, project_root)
     ]
 

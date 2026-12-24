@@ -252,7 +252,7 @@ COMMAND_GROUPS: dict[str, tuple[str, ...]] = {
                           "/list_assets", "/load_asset"),
     "help_group_vcs": ("/commit", "/undo", "/checkpoints", "/restoreckp", "/removechk"),
     "help_group_monitors": ("/monitors",),
-    "help_group_connectors": ("/connectors",),
+    "help_group_connectors": ("/connectors", "/plugins"),
 }
 
 
@@ -1528,11 +1528,11 @@ Example hooks.json:
 """,
 )
 async def cmd_hooks(state: REPLState, _args: list[str]) -> str | None:
-    from .hooks import HookConfigError, describe_hooks, hooks_file_path, load_hooks
+    from .hooks import HookConfigError, active_hooks, describe_hooks, hooks_file_path
 
     path = hooks_file_path()
     try:
-        config = load_hooks(path)
+        config = active_hooks()
     except HookConfigError as exc:
         T.error(str(exc))
         return "continue"
@@ -1747,6 +1747,7 @@ async def cmd_exit(_state: REPLState, _args: list[str]) -> str:
 from . import cli_catalog  # noqa: E402,F401  (import for side effect)
 from . import cli_model_settings  # noqa: E402,F401  (import for side effect)
 from . import cli_connectors  # noqa: E402,F401  (import for side effect)
+from . import cli_plugins  # noqa: E402,F401  (import for side effect)
 from . import cli_quickstart  # noqa: E402,F401  (import for side effect)
 
 

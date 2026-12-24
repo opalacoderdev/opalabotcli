@@ -1416,6 +1416,17 @@ Commands OpalaBot runs at fixed moments, in Claude Code's format and with its ex
 - **`/hooks`** (both front-ends) lists the configured commands and the file's path, or the configuration error; `/help /hooks` documents the events and shows an example.
 - **Tests**: `tests/test_compaction_hooks.py`, `tests/test_turn_hooks.py`.
 
+#### 2.28.1 Plugins (`opalabotcli/agent_plugins.py`, `opalabotcli/connectors/plugin_servers.py`, `opalabotcli/cli_plugins.py`)
+
+A plugin is a folder in Claude Code's layout: `hooks/hooks.json`, `.mcp.json`, `skills/`, and an optional `.claude-plugin/plugin.json` whose `hooks`, `mcpServers` and `skills` keys add to those places.
+
+- **Installed plugins live only in `<opalabotcli home>/plugins/<name>/`**, as hooks do and for the same reason. `/plugins install` and `opalabotcli plugin install` copy the folder after showing every command it runs. `plugins.json` keeps the user's choices (on or off, approval), which survive an update. `${CLAUDE_PLUGIN_DATA}` is `<home>/plugins-data/<name>/`, kept when the plugin is removed.
+- **An installed plugin is in use in every project and for every model**: its hooks run after the user's; its skills are active as `<plugin>:<skill>` without `skills.yaml`; its servers need no `connectors` feature, like those of an ACP session.
+- **Servers are connectors in memory** (`store.set_plugin_connectors`), never in the registry or in an export. Before each turn `plugin_servers.sync` opens the ones not open, in the project's folder and with `CLAUDE_PROJECT_DIR`, `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PLUGIN_DATA` set, and closes those that are gone. A server that fails is reported once per reason and tried again next turn, except after a slow failure. One the session or the user already has is not opened twice. Their tools ask at every call (`always`) unless the user chooses `mode`.
+- **Nothing is dropped in silence**: components and hook events this program does not have are named at installation and in the list. What would run differently than written (`${user_config...}`, an `async` hook, a path outside the plugin) makes the plugin unusable, with the reason.
+- **Not supported**: marketplaces, `userConfig`, MCP bundles, servers of type `sse` and `ws`, OAuth for a plugin's server.
+- **Tests**: `tests/test_plugins.py`.
+
 ### 2.29 Skills in Claude Code's Format (`opalabot/skills.py`, `opalabot/skill_invocation.py`)
 
 A skill is written the way Claude Code writes one, so a Claude Code skill ports by renaming its tools rather than by rewriting its mechanics. Measured against Matt Pocock's skill pack: 16 of its 27 skills are user-invoked, 21 places load another skill, and the frontmatter quotes values that contain `: `.

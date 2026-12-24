@@ -1,5 +1,7 @@
 import os
 
+from . import agent_plugins as plugins
+
 
 # ===========================================================================
 # Skills-oriented architecture (target design) — see docs/specs/06
@@ -203,6 +205,12 @@ def parse_skill_md(skill_dir: str, profile: str | None = None) -> dict | None:
         return _unusable_skill(skill_dir, manifest, str(exc), name=_fm_text(fm, "name"))
 
     name = _fm_text(fm, "name") or os.path.basename(os.path.normpath(skill_dir))
+    plugin = plugins.owner_of(skill_dir)
+    if plugin:
+        # Under the plugin's name, as in Claude Code, so it can shadow no other skill.
+        name = f"{plugin}:{name}"
+        body = plugins.resolve_paths(
+            body, plugins.path_variables(plugin, os.path.join(plugins.plugins_dir(), plugin)))
     # An unknown role is kept as written, not coerced: `skill_role` reports it,
     # and both run_skill and load_skill refuse the skill with that diagnostic
     # instead of guessing which agent was meant to run it.
@@ -218,6 +226,7 @@ def parse_skill_md(skill_dir: str, profile: str | None = None) -> dict | None:
         "user_invocable": user_invocable,
         "argument_hint": _fm_text(fm, "argument-hint"),
         "error": "",
+        "plugin": plugin,
         "dir": os.path.abspath(skill_dir),
         "manifest": os.path.abspath(manifest),
         "body": body,
@@ -237,6 +246,7 @@ def _unusable_skill(skill_dir: str, manifest: str, error: str, name: str = "") -
         "user_invocable": False,
         "argument_hint": "",
         "error": f"{SKILL_MANIFEST}: {error}",
+        "plugin": plugins.owner_of(skill_dir),
         "dir": os.path.abspath(skill_dir),
         "manifest": os.path.abspath(manifest),
         "body": "",
@@ -272,18 +282,20 @@ def discover_skills(project_path: str = "") -> list[dict]:
     declared = read_skills_yaml(project_path)  # list or None
     found: list[dict] = []
     seen_names: set[str] = set()
-    for base in skill_search_dirs(project_path):
-        if not os.path.isdir(base):
+    candidates = [
+        os.path.join(base, entry)
+        for base in skill_search_dirs(project_path) if os.path.isdir(base)
+        for entry in sorted(os.listdir(base))
+    ]
+    candidates += [path for plugin in plugins.active() for path in plugin.skill_dirs]
+    for skill_dir in candidates:
+        if not os.path.isdir(skill_dir):
             continue
-        for entry in sorted(os.listdir(base)):
-            skill_dir = os.path.join(base, entry)
-            if not os.path.isdir(skill_dir):
-                continue
-            meta = parse_skill_md(skill_dir)
-            if meta is None or meta["name"] in seen_names:
-                continue
-            seen_names.add(meta["name"])
-            found.append(meta)
+        meta = parse_skill_md(skill_dir)
+        if meta is None or meta["name"] in seen_names:
+            continue
+        seen_names.add(meta["name"])
+        found.append(meta)
     return found
 
 
@@ -368,11 +380,12 @@ def active_skills(project_path: str = "") -> list[dict]:
       - Mandatory skills (chat-orchestrator) are always active.
       - No skills.yaml (or empty) → only the mandatory skills.
       - With skills.yaml → mandatory + the declared skills.
+      - The skills of the plugins in use are active in every project.
     """
     discovered = discover_skills(project_path)
     declared = read_skills_yaml(project_path) if project_path else None
     allowed = set(MANDATORY_SKILLS) | set(declared or [])
-    return [s for s in discovered if s["name"] in allowed]
+    return [s for s in discovered if s["name"] in allowed or s.get("plugin")]
 
 
 def level1_metadata(skills: list[dict]) -> str:

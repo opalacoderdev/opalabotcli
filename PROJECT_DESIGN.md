@@ -36,7 +36,7 @@ This document describes the software architecture and project-level design decis
 
 **ACP, the rest of the profile, done:** config options (`acp_options.py`), slash commands, usage, the session title and the client's files; contract §3.8 has the behaviour. What serves other front-ends too: `text_files.py`, where an editor front-end installs a `TextFileClient` for a turn (`set_text_file_client`) and the text file tools read and write through it -- a failure of the editor is the tool's error, never a silent read of the older file on disk, and a file read that way is recorded as seen by the hash of its text, since unsaved typing does not touch the disk; and `agent_stdin.handle_slash_command(confirm=, refuse=)`, which answers a command's questions directly, lets the front-end decline a command, and cancels the command when the call is cancelled. The settings shared with the REPL commands have one implementation (`cli_commands.main_agent_model`, `catalog_entry`, `chat_effort_levels`; `cli_model_settings.store_model_settings`).
 
-**Not yet done (see the contract §10 and §3.8):**  image and file input in the REPL, the `/connect` wizard, the CLI's own distribution, a README written for the CLI, a rewrite of the built-in tutorial guide (`opalabot/guides/`) for the CLI, which still describes the desktop app, wiring `win_clipboard.py` into the REPL for pasting images (contract §5) and `keep_awake.py` into long turns, and the local-model choice at first run (contract §13). The Asset Store (skills and MCP plugins) stays; its LaTeX templates left with the desktop app.
+**Not yet done (see the contract §10 and §3.8):** the `/connect` wizard, the CLI's own distribution, a README written for the CLI, a rewrite of the built-in tutorial guide (`opalabot/guides/`) for the CLI, which still describes the desktop app (contract §5) and `keep_awake.py` into long turns, and the local-model choice at first run (contract §13). The Asset Store (skills and MCP plugins) stays; its LaTeX templates left with the desktop app.
 
 **Sections below that describe removed components:** 2.3.1, 2.4, 2.5, 2.9, 2.10, 2.11 (the guide), 2.13 and its subsections, 2.14, 2.15, 2.16, 2.17, 2.21, 2.34, and the parts of 2.1 about the HTTP server, the session boundary, Tectonic and the excerpt actions.
 
@@ -1230,6 +1230,13 @@ is up in under 2.5 s, and by the time a question was typed the stack had loaded.
   chat has one, the REPL waits for the load before offering to continue it.
 - Piped input (`_plain_loop`) and `opalabot -p` load the stack before they start, as before:
   nobody is typing behind them.
+
+#### 2.20.9 Images and Files in a Message (`opalabotcli/cli_attachments.py`, `opalabotcli/clipboard_image.py`)
+
+- **`@path` attaches** an image or a document (PDF, Word, PowerPoint), read by the same `build_attachment_descriptor` as every front-end: in the REPL, in a message sent during a turn, and with `-p`. Any other `@path`, a spreadsheet included, stays text, for the agent's own tools. A mentioned file that cannot be attached is reported and the message is still sent; so is an image given to a model not known to accept them (`model_supports_vision`).
+- **Pasting (`Alt+V`, `Ctrl+V`) saves the image and writes its `@path`**: `<project>/.opalabotcli/attachments/pasted-<hash>.png`. There is one mechanism and no placeholder, so what the message says is what is sent, also when it is recalled from the history.
+- **The clipboard** is read through Win32 on Windows, Windows' PowerShell from WSL, and Pillow elsewhere (`wl-paste` or `xclip` on Linux). Without an image, or without those programs, the status line says so.
+- **Tests**: `tests/test_cli_attachments.py`.
 
 #### 2.20.1 Distribution
 

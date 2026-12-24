@@ -316,7 +316,8 @@ Add:
   with `CLAUDE_PROJECT_DIR` set, and its tools ask at every call unless the
   approval is `mode`. In an ACP session that was given the same server (same
   command and arguments), the plugin's copy is not started.
-- Images and files in the interactive mode (`@path`, pasting an image).
+- Images and files in the interactive mode (`@path`, pasting an image). Done; a
+  path with spaces is written `@"path"`.
 - Connection and model setup: a `/connect` wizard listing providers (OpenRouter
   OAuth, OpenCode Go and the others `provider_models.py` can list), building on
   `quickstart.py` and `cli_catalog.py`.

@@ -24,6 +24,7 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - `opalabotcli acp` (contract §3.8): sessions, permissions, session MCP servers, config
   options, commands, usage, plan (the optional `tasks` feature), the session title and
   the client's `fs/*` methods.
+- Images and documents in a terminal message: `@path`, and `Alt+V` to paste an image.
 - Plugins in Claude Code's layout (`/plugins`, `opalabotcli plugin`; PROJECT_DESIGN §2.28.1).
 - Turn hooks `UserPromptSubmit`, `Stop` and `SessionEnd` (PROJECT_DESIGN §2.28).
 - MCP servers' `instructions` reach the prompt (contract §6).
@@ -34,8 +35,7 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 
 ## Next, in order
 
-1. **Contract §10 gaps**: images in the REPL (`@path`, pasting through `win_clipboard`);
-   a `/connect` wizard; `keep_awake` during long turns.
+1. **Contract §10 gaps**: a `/connect` wizard; `keep_awake` during long turns.
 2. **Rewrite the guide for the CLI** (`opalabotcli/guides/tutorial.{en,pt}.md`). Apart
    from the `command-line` and `cli-models` sections it still describes the desktop
    app's window, Settings dialogs and buttons.

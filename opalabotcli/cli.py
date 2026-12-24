@@ -21,6 +21,7 @@ import sys
 from . import CONTRACT_VERSION, __version__
 from .config import DEFAULT_MAX_RETRIES, DEFAULT_MODE, DEFAULT_DB_PATH, DEFAULT_LANG
 from .project import ProjectStore, ProjectData
+from . import cli_attachments
 from . import terminal as T
 from . import turn_hooks
 from .i18n import _, set_lang
@@ -420,6 +421,25 @@ def _ensure_chat(state: REPLState) -> None:
     T.info(_("cli_chat_created", name=name))
 
 
+async def _read_attachments(project: ProjectData, text: str) -> list[dict]:
+    """The files *text* attaches with `@path`; says which could not be, or will not be seen."""
+    if not cli_attachments.mentioned_files(text):
+        return []
+    from .config import model_supports_vision, session_main_model
+
+    attachments, problems = await asyncio.to_thread(
+        cli_attachments.read_attachments, text, project.project_path)
+    for problem in problems:
+        T.warning(_escape(problem))
+    if attachments:
+        T.info(_escape(_("cli_attached", names=", ".join(a["name"] for a in attachments))))
+    model = session_main_model(project)
+    if any(a["type"] == "image" for a in attachments) and not model_supports_vision(
+            model, getattr(project, "model_params", None) or {}):
+        T.warning(_escape(_("cli_image_not_seen", model=model)))
+    return attachments
+
+
 async def run_turn(
     state: REPLState,
     prompt: str,
@@ -434,6 +454,8 @@ async def run_turn(
     if not resume_interrupted:
         _ensure_chat(state)
 
+    attachments = await _read_attachments(state.project, prompt)
+
     if state.renderer is not None:
         state.renderer.begin_turn()
 
@@ -445,6 +467,8 @@ async def run_turn(
         "chat_id": state.project.current_chat_id,
         "db": db_path,
     }
+    if attachments:
+        data["attachments"] = attachments
     if resume_interrupted:
         data["resume_interrupted"] = True
 
@@ -937,6 +961,27 @@ class InteractiveRepl:
         set_project_mode(self.state, mode, "the CLI's Shift+Tab")
         self.state.invalidate_memgpt()
 
+    async def paste_image(self, buffer) -> None:
+        """Save the clipboard's image in the project and mention it in the message."""
+        if self.loading():
+            # Reading an image imports modules the loader may be importing.
+            self._flash_message(_("cli_agent_loading"))
+            return
+        self._flash_message(_("cli_paste_reading"))
+        try:
+            path = await asyncio.to_thread(cli_attachments.save_pasted_image, self.state.project.project_path)
+        except Exception as exc:
+            self._flash_message(_("cli_paste_failed", reason=exc))
+        else:
+            if path is None:
+                self._flash_message(_("cli_paste_no_image"))
+            else:
+                before = buffer.document.char_before_cursor
+                buffer.insert_text(("" if not before or before.isspace() else " ")
+                                   + cli_attachments.mention(path) + " ")
+                self._flash_message("")
+        self.prompt.refresh()
+
     def _flash_message(self, text: str) -> None:
         from .cli_input import monotonic
 
@@ -1217,7 +1262,7 @@ class InteractiveRepl:
             if line.startswith("!"):
                 T.warning(_("cli_shell_busy"))
                 return None
-            self._send_to_turn(line)
+            self._send_to_turn(line, await _read_attachments(self.state.project, line))
             return None
         T._check_cancel(line)
         return await _dispatch_line(self.state, line, self.args, self.start_turn)
@@ -1278,7 +1323,7 @@ class InteractiveRepl:
 
             return shutil.get_terminal_size((80, 24)).columns
 
-    def _send_to_turn(self, line: str) -> None:
+    def _send_to_turn(self, line: str, attachments: list[dict] | None = None) -> None:
         """Hand a line typed during a turn to the agent at work."""
         from agenticblocks.blocks.llm.inbox import InboxClosedError, InboxFullError
 
@@ -1289,7 +1334,7 @@ class InteractiveRepl:
         if isinstance(console_file, LineBufferedWriter):
             console_file.flush_partial()
         try:
-            receipt = submit_chat_message(line)
+            receipt = submit_chat_message(line, attachments=attachments)
         except (InboxClosedError, InboxScopeError):
             # The turn stopped taking messages (it is closing): the next turn
             # starts with this one instead of losing it.

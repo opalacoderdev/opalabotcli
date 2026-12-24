@@ -62,6 +62,10 @@ def next_mode(mode: str) -> str:
 # ── completion ───────────────────────────────────────────────────────────────
 
 
+#: The `@path` being typed; one opened with a quote may hold spaces.
+_PATH_WORD = re.compile(r'(?:(?<=\s)|^)@(?:"[^"\n]*|[^\s"]*)$')
+
+
 class ReplCompleter(Completer):
     """`/commands` and skills at the start of the input, `@paths` anywhere.
 
@@ -81,13 +85,13 @@ class ReplCompleter(Completer):
                 if name.startswith(text):
                     yield Completion(name, start_position=-len(text), display_meta=description or "")
             return
-        word = document.get_word_before_cursor(WORD=True)
-        if word.startswith("@"):
-            yield from self._path_completions(word)
+        match = _PATH_WORD.search(text)
+        if match:
+            yield from self._path_completions(match.group(0))
 
     def _path_completions(self, word: str):
         root = self._project_root() or os.getcwd()
-        partial = word[1:].replace("\\", "/")
+        partial = word[1:].lstrip('"').replace("\\", "/")
         folder, _sep, prefix = partial.rpartition("/")
         directory = os.path.join(root, folder) if folder else root
         try:
@@ -105,8 +109,13 @@ class ReplCompleter(Completer):
             if is_dir and name in _SKIPPED_DIRS:
                 continue
             relative = f"{folder}/{name}" if folder else name
+            if " " in relative or word.startswith('@"'):
+                # The quote closes at a file; a folder's stays open for what is in it.
+                inserted = f'@"{relative}{"/" if is_dir else chr(34)}'
+            else:
+                inserted = f"@{relative}{'/' if is_dir else ''}"
             yield Completion(
-                f"@{relative}{'/' if is_dir else ''}",
+                inserted,
                 start_position=-len(word),
                 display=f"{name}{'/' if is_dir else ''}",
             )
@@ -514,6 +523,9 @@ class ReplControls:
     def cycle_mode(self) -> None:
         pass
 
+    async def paste_image(self, buffer) -> None:
+        """Put the clipboard's image in the message being typed."""
+
     def toolbar(self):
         return ""
 
@@ -584,6 +596,13 @@ def build_key_bindings(controls: ReplControls) -> KeyBindings:
             controls.interrupt()
         else:
             event.app.exit(exception=KeyboardInterrupt())
+
+    # A terminal that pastes text with Ctrl+V keeps the key to itself (Windows
+    # Terminal does), hence Alt+V too; these are Claude Code's keys.
+    @bindings.add("c-v")
+    @bindings.add("escape", "v")
+    def _paste_image(event):
+        event.app.create_background_task(controls.paste_image(event.current_buffer))
 
     @bindings.add("s-tab")
     def _cycle_mode(event):

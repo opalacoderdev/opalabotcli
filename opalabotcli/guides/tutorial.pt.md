@@ -1532,6 +1532,14 @@ escrito é salvo, e `/continue` continua dali. `Ctrl+D` ou `/exit` encerra.
 modo `plan` ele apresenta o plano para aprovação do mesmo jeito que a janela faz. `/mode`
 alterna entre `auto`, `plan` e `edit`.
 
+**Imagens e arquivos** — escreva `@` e um caminho (`o que há de errado em
+@figuras/grafico.png?`) para anexar uma imagem, um PDF, um Word ou um PowerPoint; nomes com
+espaço vão entre aspas, `@"meu grafico.png"`. `Alt+V` cola a imagem da área de transferência
+(`Ctrl+V` também, nos terminais que não reservam essa tecla): ela é gravada no projeto, em
+`.opalabotcli/attachments/`, e mencionada na sua mensagem. O modelo precisa aceitar imagens,
+e o OpalaBot avisa quando não consta que aceite. Qualquer outro `@caminho` é só uma menção: o
+próprio agente abre o arquivo.
+
 **Comandos** — `/help` lista tudo por seção, com os argumentos de cada comando, e
 `/help <comando>` mostra os exemplos daquele comando (`/help /models`,
 `/help /providers`, `/help /chat`). Tudo o que existe no chat da janela funciona aqui,

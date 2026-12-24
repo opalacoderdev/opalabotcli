@@ -1476,6 +1476,13 @@ quits.
 and in `plan` mode it shows the plan for approval the same way the window does. `/mode`
 switches between `auto`, `plan` and `edit`.
 
+**Images and files** — write `@` and a path (`what is wrong in @figures/plot.png?`) to
+attach an image, a PDF, a Word or a PowerPoint file; names with spaces go in quotes,
+`@"my plot.png"`. `Alt+V` pastes the image on the clipboard (`Ctrl+V` too, in terminals that
+do not keep that key): it is saved in the project, under `.opalabotcli/attachments/`, and
+mentioned in your message. The model must accept images, and OpalaBot warns when it is not
+known to. Any other `@path` is a mention: the agent opens the file itself.
+
 **Commands** — `/help` lists them by section with the arguments each one takes, and
 `/help <command>` shows that command's worked examples (`/help /models`,
 `/help /providers`, `/help /chat`). Everything in the desktop chat works here, plus a

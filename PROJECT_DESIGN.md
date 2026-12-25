@@ -20,6 +20,7 @@ This document describes the software architecture and project-level design decis
 **Behaviour that changed:**
 
 - `opalabot` with no subcommand starts the REPL; `--cli` is accepted and ignored, `--gui` and `--stdin` no longer exist.
+- A click on a monitor's notification, and the tray's *Open OpalaBot* and *List the monitors*, open a new terminal window (`monitors/terminal.py`: a Windows console from WSL, a new console on Windows, Terminal on macOS, `$TERMINAL` or the desktop's emulator on Linux) running `opalabotcli --project=<name> --chat=<id>` (`--chat` is new and needs `--project`). The chat is checked first, and a failure is shown as a notification, since a click has no terminal to report to. The data folder in use travels in the command, because a desktop's terminal ignores its caller's environment.
 - Default prompt features are `web`, `commands`, `ask` (no `latex`). Catalog entries naming `latex` or `ide` still load: unknown feature ids are dropped (`normalize_features`).
 - `handle_run` runs only the chat orchestrator; another `agent` type is refused with an error. The custom-agent path existed for the desktop's inline editor.
 - `run_background_command` needs a front-end runner (the REPL installs one) and fails with a diagnostic without one, instead of posting to the window's terminal.

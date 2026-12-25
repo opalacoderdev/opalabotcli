@@ -305,7 +305,7 @@ def _refuse_checkpoint_store_write(resolved: str) -> None:
         raise ValueError(
             f"Error: '{_preview(resolved)}' is inside the checkpoint repository "
             f"('{HELPER_SCRATCH_DIR}/.shadowgit'). Agents never change the checkpoints: "
-            "they are the user's record of agent changes, reviewed and restored from the Review panel."
+            "they are the user's record of agent changes, listed with /checkpoints and restored with /restoreckp."
         )
 
 
@@ -1065,7 +1065,7 @@ def read_file(path: str) -> str:
                 create = (
                     "If you are trying to create it: you have no tool that creates files. Tell the "
                     "user that creating it needs the \"Write and edit files\" or \"Run commands\" "
-                    "feature turned on for this model (Edit Models, Features)."
+                    "feature turned on for this model (/features +write or /features +commands)."
                 )
             # search_code matches file *contents*, so it cannot find a file by
             # name; get_project_overview is the listing route.
@@ -1318,7 +1318,7 @@ def analyze_image(file_path: str, prompt: str = "Describe this image in detail")
     except litellm.exceptions.BadRequestError as e:
         return f"CRITICAL ERROR: The model ({model}) rejected the request. Explicitly inform the user that this model likely does not support Computer Vision (not multimodal) or the image is too large. Technical detail: {str(e)}"
     except litellm.exceptions.AuthenticationError as e:
-        return f"CRITICAL ERROR: Authentication failed for model {model}. EXPLÍCITLY tell the user that they need to specify the API Key for this model in the top bar (under 'Edit Models'). Technical detail: {str(e)}"
+        return f"CRITICAL ERROR: Authentication failed for model {model}. EXPLÍCITLY tell the user that they need to specify the API Key for this model with /providers set <id> api_key=.... Technical detail: {str(e)}"
     except litellm.exceptions.APIConnectionError as e:
         return f"CRITICAL ERROR: Connection failed with the model's API ({model}). Tell the user to verify if the local server (e.g., Ollama) is running or if the URL is correct. Technical detail: {str(e)}"
     except Exception as e:
@@ -1985,8 +1985,8 @@ def _run_captured(command: str, timeout_seconds, shell: str | None = None) -> st
         if stop_error:
             stopped = (
                 ". Its processes inside the Docker sandbox could not be stopped "
-                f"({stop_error}) and may still be running; resetting the project "
-                "container in Settings ends them."
+                f"({stop_error}) and may still be running; the user can end "
+                "them with /sandbox recreate."
             )
         else:
             stopped = " and was stopped, together with every process it started."
@@ -4290,7 +4290,7 @@ def web_search(query: str, max_results: int = 5) -> str:
     if not is_enabled():
         return (
             "[web_search] Web search is currently disabled. "
-            "Enable it via the Web Search toggle in the OpalaBot chat panel."
+            "The user can enable it by setting \"enabled\": true in ~/.opalabotcli/web_search.json."
         )
 
     # Bridge the async do_search into the synchronous tool interface.

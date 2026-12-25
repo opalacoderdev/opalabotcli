@@ -11,14 +11,14 @@ nor with a click on a GNOME notification** — see *Open items*.
 | Question | Decision |
 | --- | --- |
 | Where monitors run with every front-end closed | A per-user daemon, `opalabotcli monitors daemon`, registered with the OS login service. Not a tray icon (it would change what closing the window means for everyone) and not only a detached process (it would not survive a logout or reboot). |
-| Showing that OpalaBot works in the background | A tray icon owned by the daemon, not by the window: a process of its own (`opalabotcli monitors tray run`) the daemon supervises, there exactly while the daemon runs (which keeps its idle exit). Closing the window still closes it. Menu: open OpalaBot, the Monitors panel, pause/resume all, stop the service. On by default; a toggle in the panel and `opalabotcli monitors tray on|off`. Focus: Ubuntu (StatusNotifierItem through the AppIndicator extension) and Windows 11 (notification area). *Superseded:* no icon at all. |
+| Showing that OpalaBot works in the background | A tray icon owned by the daemon, not by the window: a process of its own (`opalabotcli monitors tray run`) the daemon supervises, there exactly while the daemon runs (which keeps its idle exit). Closing the window still closes it. Menu: open OpalaBot, list the monitors, pause/resume all, stop the service. On by default; a toggle in the panel and `opalabotcli monitors tray on|off`. Focus: Ubuntu (StatusNotifierItem through the AppIndicator extension) and Windows 11 (notification area). *Superseded:* no icon at all. |
 | Login service per platform | `systemd --user` (Linux), a LaunchAgent (macOS), `HKCU\…\Run` (Windows). On by default; a toggle in the panel and `opalabotcli monitors service`. |
 | How processes coordinate | One SQLite file, `<opalabotcli home>/monitors.db`. No socket: nothing has to be running for another process to register, pause or cancel a monitor. |
 | Who runs a wake-up while the window is open | The window, for its open project, as an ordinary streamed turn. The daemon runs every other wake-up headless, in a child process. |
 | A monitor's turn needs a question or an approval | It does not ask outside its chat: the turn is unattended, every question tool refuses with a diagnostic, and the agent puts what it needs in its reply in the chat (new or origin, as configured), where the user answers. Nothing is approved for the user. *Superseded:* the first version stored the question, notified and waited; in use a vague instruction produced six question dialogs in a row outside the chat. |
 | Two turns in the same chat from different processes | Refused: every orchestrator turn holds a per-chat lease. |
 | Evaluation | Deterministic first (HTTP/`json_path`, command, file, timer); a model only for an `llm` check, with a 5-minute minimum interval. |
-| Notifications | Native: Freedesktop D-Bus (GNOME, KDE…), WinRT toasts on Windows, `osascript` on macOS. A click opens the chat. |
+| Notifications | Native: Freedesktop D-Bus (GNOME, KDE…), WinRT toasts on Windows, `osascript` on macOS. A click opens the chat in a new terminal window (`monitors/terminal.py`); when none can be opened, a second notification says why. |
 | Delivery | All delivered through the daemon's outbox, because the daemon is the process that receives the click. |
 | A watch that fails | Five consecutive errors stop it with a critical notification; it does not retry forever. |
 | A wait that times out | The waiting chat is woken with the reason, so the orchestrator decides (wait again or ask the user). |
@@ -91,5 +91,7 @@ it) `gdbus` parses untyped integer literals as `int32`.
   a StatusNotifierItem, with its tooltip and menu in the UI language. Clicking its
   entries has not been exercised by a person; Windows 11 is untested. Vanilla GNOME
   without the AppIndicator extension has no tray: the panel reports it.
+- **Terminal window**: opened for real only from WSL. The Linux emulators, Windows and
+  macOS paths are unit-tested.
 - A wake-up with a real model, end to end, has not been run (verified up to
   `handle_run` refusing a project without a model).

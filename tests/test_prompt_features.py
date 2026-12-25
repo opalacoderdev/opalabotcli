@@ -442,7 +442,7 @@ def test_the_detailed_prompt_names_the_off_features_and_how_to_enable_them(tmp_p
     prompt = build_chat_orchestrator(_project(tmp_path), None)._build_system_prompt()
     assert "Features switched off for this model" in prompt
     assert "**connector_setup**" in prompt and "**web**" not in prompt.split("switched off")[1]
-    assert "Features…" in prompt and "prompt_features=" in prompt
+    assert "/models set" in prompt and "prompt_features=" in prompt
 
 
 @pytest.mark.parametrize("profile", PROFILE_NAMES)
@@ -462,7 +462,7 @@ def test_the_concise_prompt_names_the_off_features_and_how_to_enable_them(tmp_pa
     for held in ("web (", "commands (", "ask ("):
         assert held not in note, held
     assert "do not improvise or pretend" in note
-    assert "Features…" in note and "prompt_features=" in note
+    assert "/models set" in note and "prompt_features=" in note
 
 
 @pytest.mark.parametrize("profile", PROFILE_NAMES)
@@ -472,7 +472,7 @@ def test_a_plain_chat_is_told_what_is_off_too(tmp_path, monkeypatch, profile):
     prompt = build_chat_orchestrator(_project(tmp_path), None)._build_system_prompt()
     assert "witched off for this model" in prompt
     assert "write" in prompt.split("witched off for this model", 1)[1]
-    assert "Features…" in prompt
+    assert "prompt_features=" in prompt
 
 
 # --- what both profiles say, whatever is selected ----------------------------

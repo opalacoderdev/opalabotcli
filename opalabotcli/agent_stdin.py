@@ -695,7 +695,7 @@ def _friendly_llm_error(exc: Exception, project=None) -> str:
             f"Parameter '{param}' is not supported by {model}. "
             "Clear it where it is configured: inference parameters (temperature, "
             "top_k, reasoning_effort, ...) and additional model parameters live on "
-            "the model's catalog entry (Edit Models, or /models); per-project "
+            "the model's catalog entry (/models set); per-project "
             f"parameters are cleared with /set-model-param {param} null."
         )
 

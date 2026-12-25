@@ -19,8 +19,8 @@ login service when that is installed and as a detached process otherwise.
   needs elevation on many systems).
 
 Installing it is on by default (``settings.autostart``), because a monitor the
-user asked for is expected to survive a restart; the Monitors panel and
-``opalabotcli monitors service`` show it and turn it off.
+user asked for is expected to survive a restart; ``opalabotcli monitors service``
+shows it and turns it off.
 """
 from __future__ import annotations
 
@@ -679,25 +679,48 @@ GUI_ALIVE_SECONDS = 20.0
 
 
 def open_chat(store, project: str, chat_id: str, project_path: str = "", view: str = "") -> dict:
-    """Show a chat: in the running window, or by starting one.
+    """Show a chat: in a front-end window that is open, or in a new terminal.
 
-    The request is queued for the window's poll in both cases, so a window
-    that is still starting picks it up as soon as it is ready. With no project
-    it only raises the window; *view* names something to open besides the chat
-    (``"monitors"``: the Monitors panel).
+    A front-end registered as a live ``gui`` host polls the queued request.
+    With no project the terminal opens on the project list; *view*
+    ``"monitors"`` lists the monitors instead. Raises when the chat is gone or
+    no terminal window can be opened.
     """
-    store.add_open_request(project, project_path, chat_id, view)
-    if store.live_hosts("gui", GUI_ALIVE_SECONDS):
-        return {"launched": False}
-    if project:
-        try:
-            from opalabotcli.ui_settings import save_ui_settings
+    from .terminal import open_terminal
 
-            save_ui_settings({"last_active_project": project})
-        except Exception:
-            pass
-    spawn_detached(opalabot_command(), log_path=os.path.join(monitors_dir(), "window.log"))
+    if store.live_hosts("gui", GUI_ALIVE_SECONDS):
+        store.add_open_request(project, project_path, chat_id, view)
+        return {"launched": False}
+    command = opalabot_command()
+    if view == "monitors":
+        command += ["monitors", "list", "--wait"]
+    elif project:
+        from opalabotcli.project import ProjectStore
+
+        # Checked here: in the new window the error would close with it.
+        loaded = ProjectStore().load(project, chat_id=chat_id or None)
+        if loaded is None:
+            raise ValueError(f"The project '{project}' no longer exists.")
+        project_path = loaded.project_path
+        # One argument each: a name may start with a dash.
+        command.append(f"--project={project}")
+        if chat_id:
+            command.append(f"--chat={chat_id}")
+    open_terminal(command, project_path)
     return {"launched": True}
+
+
+def report_open_failure(notifier, exc: Exception) -> None:
+    """Say why nothing opened: the user clicked something, and has no terminal to read."""
+    from opalabotcli.i18n import _
+
+    from .notify import NotifyError
+
+    print(f"[monitors] could not open the chat: {exc}", file=sys.stderr, flush=True)
+    try:
+        notifier.send(_("monitor_open_failed"), str(exc))
+    except NotifyError as error:
+        print(f"[monitors] notification not shown: {error}", file=sys.stderr, flush=True)
 
 
 def stop_daemon(timeout: float = 10.0) -> bool:

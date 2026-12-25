@@ -1358,7 +1358,7 @@ def test_ollama_system_message_order_error_suggests_enabling_catalog_flag(monkey
 
     assert "Could not connect" not in msg
     assert "single system message" in msg
-    assert "Requires a single system message" in msg
+    assert "requires_single_system_message=true" in msg
 
 
 def test_ollama_system_message_order_error_reports_unresolved_when_flag_already_set(monkeypatch):
@@ -1405,7 +1405,7 @@ def test_badrequest_system_message_order_error_is_not_reported_as_parameter_reje
     msg = _friendly_llm_error(exc, project)
 
     assert "rejected a parameter value" not in msg
-    assert "Requires a single system message" in msg
+    assert "requires_single_system_message=true" in msg
 
 
 def test_server_prompt_budget_error_is_not_reported_as_connection_failure():
@@ -1430,7 +1430,7 @@ def test_server_prompt_budget_error_is_not_reported_as_connection_failure():
     assert "Could not connect" not in msg
     assert "13557" in msg
     assert "8221" in msg
-    assert "num_ctx" in msg
+    assert "/num-ctx" in msg
 
 
 def test_prompt_budget_from_error_ignores_unrelated_failures():

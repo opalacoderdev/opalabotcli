@@ -128,15 +128,27 @@ class TestActions:
         assert text.splitlines()[0] == "OpalaBot"
         assert "2" in text and "3" in text and "1" in text
 
-    def test_open_raises_the_window_or_starts_the_app(self, mstore, _isolated_monitors):
-        result = tray.open_window(mstore, view="monitors")
-        assert result == {"launched": True} and len(_isolated_monitors) == 1
-        request = mstore.take_open_request()
-        assert (request["project"], request["chat_id"], request["view"]) == ("", "", "monitors")
+    def test_open_starts_a_terminal_and_a_failure_is_notified(self, mstore, monkeypatch):
+        from opalabotcli.monitors import notify, terminal
 
-        mstore.touch_host("gui", os.getpid(), "proj", "/proj")
-        assert tray.open_window(mstore) == {"launched": False} and len(_isolated_monitors) == 1
-        assert mstore.take_open_request()["view"] == ""
+        opened, sent = [], []
+        monkeypatch.setattr(terminal, "open_terminal", lambda command, cwd="": opened.append(command))
+        assert tray.open_window(mstore) == {"launched": True}
+        assert tray.open_window(mstore, view="monitors") == {"launched": True}
+        assert opened[0] == service.opalabot_command()
+        assert opened[1][-3:] == ["monitors", "list", "--wait"]
+
+        class Recorder:
+            def send(self, title, body, **_kwargs):
+                sent.append(body)
+
+        def fail(command, cwd=""):
+            raise terminal.TerminalError("no terminal here")
+
+        monkeypatch.setattr(terminal, "open_terminal", fail)
+        monkeypatch.setattr(notify, "default_notifier", lambda: Recorder())
+        assert tray.open_window(mstore)["launched"] is False
+        assert sent == ["no terminal here"]
 
 
 # ── Status the panel shows ──────────────────────────────────────────────────

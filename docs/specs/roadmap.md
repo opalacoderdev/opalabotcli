@@ -35,6 +35,8 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - `/profile`, `/num-ctx`, `/thinking`, `/features`, `/temperature`.
 - `/sandbox`, `/image-gen`, `/prompt-prefix` and `/connectors scopes`: the settings that
   only had a dialog.
+- A click on a monitor's notification or on the tray opens a terminal window; messages name
+  commands instead of the window's controls.
 - README and site.
 - The quick start lets the user pick the local model from a list (contract §13).
 - `/guide`, and the guide rewritten for the CLI in both languages, checked against the
@@ -45,15 +47,11 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 1. **Local model setup for the GUI** (contract §13): `opalabotcli setup local --list --json`
    and `--model <id>`, over the list the quick start already uses (`local_models.py`); and
    the `llama-server` fallback where Ollama cannot be installed.
-2. **Leftovers of the window**: clicking a monitor's notification, or the tray's "Open
-   OpalaBot", starts `opalabotcli` with no terminal, so nothing shows
-   (`monitors/service.open_chat`); some messages in `i18n.py` still name the window's
-   controls.
-3. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
+2. **Smaller items**: user memory (`user_memory_mode`) and web search on/off have no command; a GitHub Actions workflow that republishes `site/` (today:
    `git subtree split --prefix site main -b gh-pages` and a push); decide what to do
    with `bin/tectonic` (57 MB in git); `api_keys.py` and `web_search_config.py` ignore
    `OPALABOTCLI_HOME`; the MCP OAuth client metadata URL is still OpalaBot's.
-4. Then start `opalatex_gui`.
+3. Then start `opalatex_gui`.
 
 ## Working notes
 

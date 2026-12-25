@@ -311,7 +311,7 @@ def test_a_turn_with_no_model_anywhere_fails_fast(store, catalog, monkeypatch):
     events = _run(monkeypatch, store, "c1")
 
     errors = [data["message"] for event, data in events if event == "error"]
-    assert errors and "default model" in errors[0]
+    assert errors and "/set-main-model" in errors[0]
 
 
 # ── HTTP ─────────────────────────────────────────────────────────────────────

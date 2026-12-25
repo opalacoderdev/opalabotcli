@@ -74,8 +74,8 @@ def describe_failure(connector: store.Connector, exc: BaseException) -> Connecto
     """A failure to connect or call, as a message the user (and the agent) can act on."""
     if _find(exc, AuthorizationRequired) is not None:
         return ConnectorUnavailable(
-            f"The connector '{connector.name}' needs the user's authorization. Ask the user to open "
-            "Connectors and click Connect on it.",
+            f"The connector '{connector.name}' needs the user's authorization. Ask the user to run "
+            f"/connectors connect {connector.id}.",
             needs_authorization=True,
         )
     failed = _find(exc, AuthorizationFailed)

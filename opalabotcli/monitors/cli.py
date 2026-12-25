@@ -42,6 +42,7 @@ def _parser() -> argparse.ArgumentParser:
     listing = sub.add_parser("list", help="List monitors (active and paused by default)")
     listing.add_argument("--all", action="store_true", help="Include completed, expired, cancelled and failed monitors")
     listing.add_argument("--status", choices=st.ALL_STATUSES)
+    listing.add_argument("--wait", action="store_true", help="Wait for Enter before exiting (for a window of its own)")
 
     for name, text in (
         ("info", "Show a monitor and its recent history"),
@@ -84,6 +85,12 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _t(key: str) -> str:
+    from opalabotcli.i18n import _
+
+    return _(key)
+
+
 def _print_monitor(monitor: dict) -> None:
     from .agent_tools import describe
 
@@ -100,9 +107,13 @@ def _cmd_list(store: st.MonitorStore, args) -> int:
     monitors = store.list_monitors(statuses)
     if not monitors:
         print("No monitors.")
-        return 0
     for monitor in monitors:
         _print_monitor(monitor)
+    if args.wait:
+        try:
+            input("\n" + _t("monitor_list_wait"))
+        except (EOFError, KeyboardInterrupt):
+            pass
     return 0
 
 
@@ -293,14 +304,19 @@ def _cmd_llm_check(store: st.MonitorStore, args) -> int:
 
 def _cmd_open(store: st.MonitorStore, args) -> int:
     from .notify import parse_open_uri
-    from .service import open_chat
+    from .notify import default_notifier
+    from .service import open_chat, report_open_failure
 
     try:
         target = parse_open_uri(args.uri)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    open_chat(store, target["project"], target["chat_id"], target["project_path"])
+    try:
+        open_chat(store, target["project"], target["chat_id"], target["project_path"])
+    except Exception as exc:  # noqa: BLE001 - started by a click: a notification is the only way to say it
+        report_open_failure(default_notifier(), exc)
+        return 1
     return 0
 
 

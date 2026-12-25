@@ -811,16 +811,29 @@ class TestService:
         assert result["running"] is False
         assert "did not stay running" in result["error"]
 
-    def test_open_chat_uses_the_running_window_or_starts_one(self, mstore, monkeypatch, _isolated_monitors):
-        saved = {}
-        monkeypatch.setattr("opalabotcli.ui_settings.save_ui_settings", lambda data: saved.update(data))
+    def test_open_chat_uses_the_running_window_or_a_new_terminal(self, mstore, monkeypatch, tmp_path):
+        from opalabotcli import project as project_mod
+        from opalabotcli.monitors import terminal
+
+        sessions = project_mod.ProjectStore(db_path=str(tmp_path / "s.db"))
+        sessions.create(name="proj", mode="auto", model="", project_name="P", project_path=str(tmp_path))
+        sessions.create_chat("proj", "c1", "One")
+        monkeypatch.setattr(project_mod, "ProjectStore", lambda: sessions)
+        opened = []
+        monkeypatch.setattr(terminal, "open_terminal", lambda command, cwd="": opened.append((command, cwd)))
+
         assert service.open_chat(mstore, "proj", "c1") == {"launched": True}
-        assert saved == {"last_active_project": "proj"}
-        assert len(_isolated_monitors) == 1
+        assert opened == [(service.opalabot_command() + ["--project=proj", "--chat=c1"], str(tmp_path))]
+        assert mstore.take_open_request() is None  # no front-end would ever read it
+        with pytest.raises(project_mod.ChatNotFoundError):
+            service.open_chat(mstore, "proj", "gone")
+        with pytest.raises(ValueError, match="no longer exists"):
+            service.open_chat(mstore, "gone", "c1")
+        assert len(opened) == 1
+
         mstore.touch_host("gui", os.getpid(), "proj", "/p")
         assert service.open_chat(mstore, "proj", "c2") == {"launched": False}
-        assert len(_isolated_monitors) == 1
-        assert mstore.take_open_request()["chat_id"] == "c2"
+        assert len(opened) == 1 and mstore.take_open_request()["chat_id"] == "c2"
 
     def test_opalabot_command_runs_main_py_from_a_checkout(self):
         argv = service.opalabot_command() if hasattr(service, "opalabot_command") else None

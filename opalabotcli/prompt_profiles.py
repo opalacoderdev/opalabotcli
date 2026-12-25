@@ -314,8 +314,8 @@ def _concise_mode_instructions(mode: str, features=()) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Features -- the groups of main-agent tools the user picks for a model in the
-# Edit Models UI. With no group selected the main agent holds no tools at all
+# Features -- the groups of main-agent tools the user picks for a model with
+# `/features`. With no group selected the main agent holds no tools at all
 # and runs as a plain chat (`MemGPTAgentBlock.plain_chat_without_tools`): no
 # tool declarations, no framework rules, only the date and one line. Each
 # selected group adds its tools and its guidance: one line under `concise`
@@ -565,16 +565,17 @@ def disabled_features_block(features) -> str:
         + "Otherwise, when the user asks for something that needs one of them, do not improvise, pretend, or "
         "describe the action as if done. Say that you cannot do it with the features enabled for "
         "this model, name the feature that would allow it, and tell the user how to enable it: "
-        "in the desktop app, Edit Models, then the model's **Features…** button; in the terminal, "
         "`/models set <model id> prompt_features=<groups, comma-separated>` (list every group you "
         "want, the old ones too). Suggest it once, briefly, and only when the request needs it; "
         "do not list the features unprompted. Offer the manual way when there is one."
     )
 
 
+# Not `/features`: that command is the terminal's alone, and `prompt_surface` would
+# drop the whole note from a reply read elsewhere.
 _ENABLE_FEATURES_HINT = (
-    "the user can turn it on in Edit Models, the model's Features… button (terminal: "
-    "`/models set <model id> prompt_features=<every group wanted>`)."
+    "the user can turn it on with "
+    "`/models set <model id> prompt_features=<every group wanted>`."
 )
 
 

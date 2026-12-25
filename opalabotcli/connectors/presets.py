@@ -101,7 +101,7 @@ PRESETS: tuple[Preset, ...] = (
         description="Search, read and edit your Notion pages and databases.",
         connector={"id": "notion", "name": "Notion", "transport": "http",
                    "url": "https://mcp.notion.com/mcp", "auth": "oauth", "approval": "always"},
-        setup="Click Connect and sign in to Notion in your browser.",
+        setup="Sign in to Notion in your browser.",
         docs_url="https://developers.notion.com/docs/mcp",
     ),
     Preset(
@@ -111,7 +111,7 @@ PRESETS: tuple[Preset, ...] = (
         description="Find, create and update Linear issues and projects.",
         connector={"id": "linear", "name": "Linear", "transport": "http",
                    "url": "https://mcp.linear.app/mcp", "auth": "oauth", "approval": "always"},
-        setup="Click Connect and sign in to Linear in your browser.",
+        setup="Sign in to Linear in your browser.",
         docs_url="https://linear.app/docs/mcp",
     ),
     Preset(
@@ -121,7 +121,7 @@ PRESETS: tuple[Preset, ...] = (
         description="Look up Sentry issues, errors and releases.",
         connector={"id": "sentry", "name": "Sentry", "transport": "http",
                    "url": "https://mcp.sentry.dev/mcp", "auth": "oauth", "approval": "always"},
-        setup="Click Connect and sign in to Sentry in your browser.",
+        setup="Sign in to Sentry in your browser.",
         docs_url="https://docs.sentry.io/product/sentry-mcp/",
     ),
     Preset(

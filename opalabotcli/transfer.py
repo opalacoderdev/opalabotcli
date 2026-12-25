@@ -228,7 +228,7 @@ def _connector_warnings(item: dict) -> list[str]:
         if command and not (shutil.which(command) or os.path.exists(os.path.expanduser(command))):
             warnings.append(f"The command '{command}' was not found on this machine.")
     if item.get("auth") == "oauth":
-        warnings.append("Sign in again here: open Connectors and click Connect.")
+        warnings.append("Sign in again here: /connectors connect <id>.")
     return warnings
 
 

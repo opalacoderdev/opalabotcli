@@ -120,7 +120,7 @@ class MonitorDaemon:
         try:
             service.open_chat(self.store, target["project"], target["chat_id"], target["project_path"])
         except Exception as exc:
-            print(f"[monitors] could not open the chat: {exc}", file=sys.stderr, flush=True)
+            service.report_open_failure(self.notifier, exc)
 
     # ── Wake-ups ────────────────────────────────────────────────────────────
 

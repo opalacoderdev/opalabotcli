@@ -94,9 +94,9 @@ def unsupported_effort_message(model: str, supported: Iterable[str], effort) -> 
     levels = ", ".join(supported)
     return (
         f"The model '{model}' accepts reasoning effort {levels}, but this request "
-        f"asked for '{str(effort).strip().lower()}'. Pick one of those levels in the "
-        f"chat's Reasoning selector (/effort in the command line), or change the "
-        f"model's supported reasoning efforts in Edit Models."
+        f"asked for '{str(effort).strip().lower()}'. Pick one of those levels "
+        f"with /effort, or change the ones the model supports with "
+        f"/models set <id> supported_reasoning_efforts=..."
     )
 
 

@@ -20,7 +20,7 @@ import sys
 
 from . import CONTRACT_VERSION, __version__
 from .config import DEFAULT_MAX_RETRIES, DEFAULT_MODE, DEFAULT_DB_PATH, DEFAULT_LANG
-from .project import ProjectStore, ProjectData
+from .project import ChatNotFoundError, ProjectStore, ProjectData
 from . import cli_attachments
 from . import terminal as T
 from . import turn_hooks
@@ -299,7 +299,11 @@ async def resolve_project(store: ProjectStore, args, *, pick: bool = False) -> P
         if not store.exists(args.project):
             T.error(f"Project '{args.project}' not found.")
             raise T.AppExit()
-        project = store.load(args.project)
+        try:
+            project = store.load(args.project, chat_id=getattr(args, "chat", None) or None)
+        except ChatNotFoundError as exc:
+            T.error(str(exc))
+            raise T.AppExit()
         _apply_mode_override(project, store, args)
         return project
 
@@ -1510,6 +1514,7 @@ def build_parser() -> argparse.ArgumentParser:
     # Accepted for scripts written for OpalaBot, where it chose the REPL over the window.
     parser.add_argument("--cli", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--project", metavar="NAME", help="Work on this project instead of the one in the current directory")
+    parser.add_argument("--chat", metavar="ID", help="With --project: open this chat instead of the latest one")
     parser.add_argument("--here", action="store_true", help="Skip the project list: open the current directory's project, or create one there")
     parser.add_argument(
         "-p", "--prompt", metavar="TEXT",
@@ -1563,6 +1568,8 @@ def main() -> None:
         sys.exit(0)
     if args.json:
         parser.error("--json only applies to --version")
+    if args.chat and not args.project:
+        parser.error("--chat needs --project")
 
     # Installed before anything else runs: a crash in the embedded browser kills
     # this process without raising a Python exception, and this is what leaves a

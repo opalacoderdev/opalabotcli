@@ -495,6 +495,6 @@ MONITORS_PROMPT_BLOCK = (
     "registering: the woken turn runs with nobody present. When the chat is woken with a [Monitor "
     "event] message, continue if the work is done; if the monitor ran out of checks, register "
     "another one or say so in your reply and let the user decide. list_monitors, pause_monitor and "
-    "cancel_monitor manage them; the user also manages them in the Monitors panel and with "
+    "cancel_monitor manage them; the user also manages them with "
     "`opalabotcli monitors`.\n"
 )

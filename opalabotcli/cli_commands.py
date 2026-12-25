@@ -829,8 +829,8 @@ def _parse_model_param_value(val_str: str):
 _MODEL_PARAMS_OWNED_ELSEWHERE = {
     "think": (
         "thinking is a per-model capability, not a project setting: enable "
-        "'supports_thinking' on the model's catalog entry (Edit Models, or "
-        "/models) and every project using that model reasons"
+        "'supports_thinking' on the model's catalog entry (/models set) "
+        "and every project using that model reasons"
     ),
 }
 
@@ -845,7 +845,7 @@ for _catalog_owned_param in (
 ):
     _MODEL_PARAMS_OWNED_ELSEWHERE[_catalog_owned_param] = (
         "it is a per-model inference parameter, not a project setting: set it "
-        "on the model's catalog entry (Edit Models, or /models) and every "
+        "on the model's catalog entry (/models set) and every "
         "project using that model inherits it"
     )
 del _catalog_owned_param
@@ -1139,7 +1139,7 @@ _MODES = ("auto", "plan", "edit")
 
 @_registry.register("/mode", usage="[auto | plan | edit]",
                     description="Show or set how much the agent may do on its own",
-                    details='Examples:\n  /mode                 show the current mode\n  /mode auto            act freely, no questions\n  /mode plan            read-only until you approve a plan\n  /mode edit            ask before each change\n\nThe mode is stored on the project, so the desktop app sees the same value.')
+                    details='Examples:\n  /mode                 show the current mode\n  /mode auto            act freely, no questions\n  /mode plan            read-only until you approve a plan\n  /mode edit            ask before each change\n\nThe mode is stored on the project.')
 async def cmd_mode(state: REPLState, args: list[str]) -> str | None:
     if not args:
         T.info(_("cli_mode_current", mode=state.project.mode))

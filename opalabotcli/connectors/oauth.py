@@ -182,8 +182,8 @@ class AuthorizationFlow:
     async def redirect_handler(self, authorization_url: str) -> None:
         if not self.interactive or self.receiver is None:
             raise AuthorizationRequired(
-                "This connector needs the user's authorization. Ask the user to open Connectors and "
-                "click Connect."
+                "This connector needs the user's authorization. Ask the user to run "
+                "/connectors connect <id>."
             )
         authorization_url = with_scope(authorization_url, self.scope)
         self.authorization_url = authorization_url

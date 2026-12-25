@@ -138,14 +138,14 @@ def configuration_problem() -> str:
     cfg = load_config()
     if not cfg.get("enabled", True):
         return (
-            "Image generation is disabled. The user can enable it in "
-            "Settings > General > Image Generation."
+            "Image generation is disabled. The user can turn it on "
+            "with /image-gen on."
         )
     if not str(cfg.get("model", "") or "").strip():
         return (
-            "No image generation model is configured. Tell the user to open "
-            "Settings > General > Image Generation and pick a model marked as "
-            "image-capable in 'Edit Models' (for example an OpenAI/Gemini image "
+            "No image generation model is configured. Tell the user to pick one "
+            "with /image-gen model, after marking a catalog model with /models set "
+            "<id> supports_image_generation=true (for example an OpenAI/Gemini image "
             "model, or a local server such as LocalAI or Docker Model Runner "
             "registered with its api_base)."
         )

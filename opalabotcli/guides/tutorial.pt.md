@@ -164,6 +164,7 @@ chave de API vale para todos de uma vez.
 | Modelo dos helpers | `/set-worker-model <id>` |
 | Modelo dos times (experimental) | `/set-team-model <id>`, ou `none` para seguir o dos helpers |
 | Skills | `/addskill <nome>`, `/rmskill <nome>` |
+| Texto posto antes de cada mensagem sua | `/prompt-prefix <texto>`, ou `clear` |
 | Qualquer parâmetro abaixo | `/set-model-param <nome> <valor>` |
 
 Parâmetros, que valem para o agente principal do projeto:
@@ -529,15 +530,14 @@ confirme o suporte. Se um modelo local de raciocínio às vezes deixa a resposta
 **Chamadas repetidas (`loop_detection_limit`, padrão `3`)** — diminua se um modelo pequeno
 costuma ficar em laço; aumente só para um trabalho que repete de propósito.
 
-**Configurações em arquivos** — estas ainda não têm comando. Edite o arquivo em
-`~/.opalabotcli`:
+**Geração de imagens (`/image-gen`)** — `/image-gen model <id>` escolhe o modelo que desenha, e
+`size` e `folder` definem os padrões. O modelo precisa estar marcado como capaz de gerar imagens
+(`/models set <id> supports_image_generation=true`), e o modelo do chat precisa da
+funcionalidade `images` (`/features +images`).
 
-- `sandbox.json` — o sandbox Docker: veja *O que é o sandbox Docker e como ele funciona?*
-- `image_gen.json` — geração de imagens: `{"model": "<id do catálogo>", "size": "1024x1024",
-  "output_dir": "figures"}`. O modelo precisa estar marcado como capaz de gerar imagens
-  (`/models set <id> supports_image_generation=true`), e o modelo do chat precisa da
-  funcionalidade `images`.
-- `hooks.json` — seus hooks: veja *Como uso plugins e hooks?*
+**Sandbox Docker (`/sandbox`)** — veja *O que é o sandbox Docker e como ele funciona?*
+
+**Hooks** — ficam no arquivo `~/.opalabotcli/hooks.json`: veja *Como uso plugins e hooks?*
 
 ## self-config :: O OpalaBot consegue se configurar sozinho?
 
@@ -942,16 +942,14 @@ contêiner Docker. Os seus próprios comandos `!` continuam rodando na sua máqu
 
 ### Como ligar
 
-Ainda não há um comando para isso. Crie `~/.opalabotcli/sandbox.json`:
+`/sandbox on` liga para todos os projetos, e `/sandbox off` desliga. `/sandbox` mostra as
+configurações e se o Docker está pronto. Baixe a imagem com `/sandbox pull`, porque o sandbox
+nunca faz isso no meio de um comando.
 
-```json
-{"enabled": true, "image": "python:3.12-slim", "network": "bridge"}
-```
-
-`network` é `bridge` (com internet) ou `none`. Depois baixe você mesmo a imagem, porque o
-sandbox nunca faz isso no meio de um comando: `docker pull python:3.12-slim`. Trocar a imagem ou
-a rede recria o contêiner no próximo comando. Para recriá-lo à mão, ache o nome dele com
-`docker ps -a` e rode `docker rm -f <nome>`. `"enabled": false` desliga.
+`/sandbox image <nome>` troca a imagem (o padrão é `python:3.12-slim`), e
+`/sandbox network none` corta a internet (`bridge` a devolve). Trocar qualquer uma das duas
+recria o contêiner no próximo comando; `/sandbox recreate` faz isso à mão. Um contêiner recriado
+perde o que foi instalado nele.
 
 ### Requisitos
 
@@ -1181,10 +1179,9 @@ por isso o OpalaBot não traz um: você usa o seu (e paga o seu próprio uso).
    `http://127.0.0.1:47821/oauth/callback`, `http://127.0.0.1:47822/oauth/callback`,
    `http://127.0.0.1:47823/oauth/callback`.
 3. Copie o **OAuth 2.0 Client ID** (um Native App não tem secret).
-4. Peça ao assistente, porque os escopos não têm opção no comando (ele precisa da
-   funcionalidade `connector_setup`): *"Adicione um conector para https://api.x.com/mcp com
-   OAuth, client id …, escopos `tweet.read tweet.write users.read offline.access`"*. Depois
-   entre no X pelo navegador.
+4. Adicione o conector e depois entre no X pelo navegador com `/connectors connect x`:
+   `/connectors add x https://api.x.com/mcp --oauth --client-id <id> --scope "tweet.read tweet.write users.read offline.access"`.
+   `/connectors scopes x <escopos>` muda os escopos depois.
 
 As regras do próprio X continuam valendo: nada de likes ou follows automatizados, e respostas
 geradas por IA precisam de aprovação do X; usar um servidor MCP não muda isso. Para só ler, a

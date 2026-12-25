@@ -15,7 +15,7 @@ from rich.markup import escape as _escape
 from . import terminal as T
 from .cli_commands import REPLState, _registry
 
-_USAGE = "[list|presets|add-preset|add|add-stdio|connect|disconnect|tools|on|off|approval|remove] ..."
+_USAGE = "[list|presets|add-preset|add|add-stdio|connect|disconnect|tools|scopes|on|off|approval|remove] ..."
 
 _DETAILS = (
     "Examples:\n"
@@ -26,6 +26,7 @@ _DETAILS = (
     "  /connectors add-preset filesystem --arg folder=~/notes\n"
     "  /connectors add-preset notion                 then: /connectors connect notion\n"
     "  /connectors add x https://example.com/mcp --oauth --name \"X\"\n"
+    "  /connectors add x https://example.com/mcp --oauth --scope \"read write\"\n"
     "  /connectors add local http://127.0.0.1:8000/mcp\n"
     "  /connectors add api https://example.com/mcp --bearer <token>\n"
     "  /connectors add-stdio fs -- npx -y @modelcontextprotocol/server-filesystem ~/notes\n"
@@ -34,6 +35,8 @@ _DETAILS = (
     "  /connectors tools x                           list the server's tools\n"
     "  /connectors tools x createPosts,getUsersMe    let the agent use only these\n"
     "  /connectors tools x all                       let the agent use every tool\n"
+    "  /connectors scopes x                          show the OAuth scopes requested at sign-in\n"
+    "  /connectors scopes x read write               request only these (default: the server's)\n"
     "  /connectors approval x mode                   follow the chat's mode instead of always asking\n"
     "  /connectors disconnect x --forget             disconnect and delete its OAuth credentials\n"
     "  /connectors off x | on x | remove x"
@@ -43,7 +46,7 @@ _DETAILS = (
 def _parse_add(args: list[str]) -> dict:
     if len(args) < 2:
         raise ValueError("usage: /connectors add <id> <url> [--name N] [--oauth | --bearer TOKEN] "
-                         "[--header Name=Value] [--client-id ID] [--approval always|mode]")
+                         "[--header Name=Value] [--client-id ID] [--scope \"A B\"] [--approval always|mode]")
     data: dict = {"id": args[0], "transport": "http", "url": args[1], "auth": "none",
                   "name": args[0], "headers": []}
     rest = args[2:]
@@ -66,6 +69,8 @@ def _parse_add(args: list[str]) -> dict:
             data["headers"].append({"name": name, "value": header_value})
         elif flag == "--client-id":
             data["oauth_client_id"] = value
+        elif flag == "--scope":
+            data["oauth_scope"] = value
         elif flag == "--client-secret":
             data["oauth_client_secret"] = value
         elif flag == "--approval":
@@ -73,6 +78,8 @@ def _parse_add(args: list[str]) -> dict:
         else:
             raise ValueError(f"unknown option {flag}")
         i += 2
+    if data.get("oauth_scope") and data["auth"] != "oauth":
+        raise ValueError("--scope needs --oauth")
     return data
 
 
@@ -214,6 +221,29 @@ def _print_tools(connector_id: str) -> None:
         T.info(f"[{mark}] {_escape(tool.get('name', ''))}  {_escape(description[0] if description else '')}")
 
 
+async def _scopes(connector_id: str, scopes: list[str]) -> bool:
+    """Show or set the OAuth scopes of a connector; True when they changed."""
+    from .connectors import store
+    from .connectors.manager import get_manager
+
+    connector = store.get_connector(connector_id)
+    if connector.auth != "oauth":
+        raise ValueError(f"'{connector_id}' does not sign in with OAuth, so it has no scopes.")
+    if not scopes:
+        T.info(f"'{connector_id}' scopes: {_escape(connector.oauth_scope or 'the ones the server offers')}")
+        return False
+    wanted = "" if scopes == ["default"] else " ".join(scopes)
+    connector, changed = store.update_connector(connector_id, {"oauth_scope": wanted})
+    if not changed:
+        T.info(f"'{connector_id}' already requests those scopes.")
+        return False
+    # The saved sign-in was granted the old scopes.
+    await get_manager().disconnect(connector_id, forget_credentials=True)
+    T.success(f"'{connector_id}' scopes: {_escape(connector.oauth_scope or 'the ones the server offers')}. "
+              f"Sign in again with /connectors connect {connector_id}; its tool list and selection were reset.")
+    return True
+
+
 @_registry.register("/connectors", usage=_USAGE, cli_only=True,
                     description="Manage MCP connectors: external services the agent can use",
                     details=_DETAILS)
@@ -254,7 +284,7 @@ async def cmd_connectors(state: REPLState, args: list[str]) -> str:
             connector = store.create_connector(_parse_add_stdio(rest))
             T.success(f"Connector '{connector.id}' added. Connect it with /connectors connect {connector.id}")
             changed = True
-        elif action in ("connect", "disconnect", "tools", "on", "off", "approval", "remove") and not rest:
+        elif action in ("connect", "disconnect", "tools", "scopes", "on", "off", "approval", "remove") and not rest:
             T.error(f"usage: /connectors {action} <id>")
         elif action == "connect":
             await _connect(rest[0])
@@ -270,6 +300,8 @@ async def cmd_connectors(state: REPLState, args: list[str]) -> str:
                 connector, _ = store.update_connector(rest[0], {"enabled_tools": names})
                 T.success(f"'{connector.id}': {len(store.active_tool_specs(connector))} tools enabled.")
                 changed = True
+        elif action == "scopes":
+            changed = await _scopes(rest[0], rest[1:])
         elif action in ("on", "off"):
             store.update_connector(rest[0], {"enabled": action == "on"})
             if action == "off":

@@ -161,6 +161,7 @@ API key reaches every project at once.
 | Helpers' model | `/set-worker-model <id>` |
 | Teams' model (experimental) | `/set-team-model <id>`, or `none` to follow the helpers' |
 | Skills | `/addskill <name>`, `/rmskill <name>` |
+| Text put before each of your messages | `/prompt-prefix <text>`, or `clear` |
 | Any parameter below | `/set-model-param <name> <value>` |
 
 Parameters, which apply to the project's main agent:
@@ -512,14 +513,14 @@ confirms support. If a local reasoning model sometimes leaves the answer blank, 
 **Repeated calls (`loop_detection_limit`, default `3`)** — lower it if a small model tends to
 spin; raise it only for a legitimately repetitive job.
 
-**Settings kept in files** — these have no command yet. Edit the file in `~/.opalabotcli`:
+**Image generation (`/image-gen`)** — `/image-gen model <id>` chooses the model that draws, and
+`size` and `folder` set the defaults. The model must be marked as able to generate images
+(`/models set <id> supports_image_generation=true`), and the chat's model needs the `images`
+feature (`/features +images`).
 
-- `sandbox.json` — the Docker sandbox: see *What is the Docker sandbox and how does it work?*
-- `image_gen.json` — image generation: `{"model": "<catalog id>", "size": "1024x1024",
-  "output_dir": "figures"}`. The model must be marked as able to generate images
-  (`/models set <id> supports_image_generation=true`), and the chat's model needs the
-  `images` feature.
-- `hooks.json` — your hooks: see *How do I use plugins and hooks?*
+**Docker sandbox (`/sandbox`)** — see *What is the Docker sandbox and how does it work?*
+
+**Hooks** — kept in the file `~/.opalabotcli/hooks.json`: see *How do I use plugins and hooks?*
 
 ## self-config :: Can OpalaBot configure itself?
 
@@ -915,16 +916,14 @@ container. Your own `!` commands keep running on your machine.
 
 ### Turning it on
 
-There is no command for it yet. Create `~/.opalabotcli/sandbox.json`:
+`/sandbox on` turns it on for every project, and `/sandbox off` turns it off. `/sandbox` shows
+the settings and whether Docker is ready. Download the image with `/sandbox pull`, since the
+sandbox never does it in the middle of a command.
 
-```json
-{"enabled": true, "image": "python:3.12-slim", "network": "bridge"}
-```
-
-`network` is `bridge` (with internet) or `none`. Then download the image yourself, since the
-sandbox never does it in the middle of a command: `docker pull python:3.12-slim`. Changing the
-image or the network recreates the container at the next command. To recreate it by hand, find
-its name with `docker ps -a` and run `docker rm -f <name>`. `"enabled": false` turns it off.
+`/sandbox image <name>` changes the image (`python:3.12-slim` by default), and
+`/sandbox network none` cuts the internet (`bridge` brings it back). Changing either recreates
+the container at the next command; `/sandbox recreate` does it by hand. A recreated container
+loses what was installed in it.
 
 ### Requirements
 
@@ -1147,10 +1146,9 @@ owner, so OpalaBot does not ship one: you use your own (and pay your own usage).
    `http://127.0.0.1:47821/oauth/callback`, `http://127.0.0.1:47822/oauth/callback`,
    `http://127.0.0.1:47823/oauth/callback`.
 3. Copy the **OAuth 2.0 Client ID** (a Native App has no secret).
-4. Ask the assistant for it, since the scopes have no command option (it needs the
-   `connector_setup` feature): *"Add a connector for https://api.x.com/mcp with OAuth, client id
-   …, scopes `tweet.read tweet.write users.read offline.access`"*. Then sign in to X in your
-   browser.
+4. Add it, then sign in to X in your browser with `/connectors connect x`:
+   `/connectors add x https://api.x.com/mcp --oauth --client-id <id> --scope "tweet.read tweet.write users.read offline.access"`.
+   `/connectors scopes x <scopes>` changes the scopes later.
 
 X's own rules still apply: no automated likes or follows, and AI-generated replies need X's
 approval; using an MCP server does not change that. To only read, the **X (read-only)**

@@ -1328,18 +1328,18 @@ def analyze_image(file_path: str, prompt: str = "Describe this image in detail")
 # ─── Image generation ─────────────────────────────────────────────────────────
 # One tool, several providers: the transport lives in
 # `agenticblocks.blocks.image`, and which provider answers is a catalog entry
-# plus an api_base (Settings > Image Generation). The tool itself only knows
+# plus an api_base (/image-gen). The tool itself only knows
 # "prompt in, file on disk out".
 
 _IMAGE_ERROR_GUIDANCE = {
     "auth": (
         "Tell the user the image model's API key is missing or was rejected, and "
-        "that they can set it in the top bar under 'Edit Models'."
+        "that they can set it with /providers set <id> api_key=..."
     ),
     "connection": (
         "Tell the user the image endpoint could not be reached: if it is a local "
         "server (LocalAI, Docker Model Runner, vLLM-Omni, Ollama), it must be "
-        "running and its api_base must match what is registered in 'Edit Models'."
+        "running and its api_base must match what /providers lists."
     ),
     "unsupported": (
         "Tell the user this endpoint has no image generation route. A local "
@@ -1356,11 +1356,11 @@ _IMAGE_ERROR_GUIDANCE = {
         "content filter. Report it to the user instead of retrying the same prompt."
     ),
     "unknown_route": (
-        "The configured image route does not exist. Tell the user to review "
-        "Settings > Image Generation."
+        "The configured image route does not exist. Tell the user to run "
+        "/image-gen route default."
     ),
     "not_configured": (
-        "Tell the user to configure an image model in Settings > Image Generation."
+        "Tell the user to choose an image model with /image-gen model."
     ),
 }
 

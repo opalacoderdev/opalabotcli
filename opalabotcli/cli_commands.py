@@ -238,15 +238,15 @@ _registry = CommandRegistry()
 #: missing from this map is a bug the help would hide, so a test fails on it.
 COMMAND_GROUPS: dict[str, tuple[str, ...]] = {
     "help_group_session": ("/help", "/guide", "/mode", "/cost", "/usage", "/hooks", "/continue", "/alias",
-                           "/thoughts", "/tools", "/exit"),
-    "help_group_projects": ("/project", "/list", "/load", "/delete"),
+                           "/thoughts", "/tools", "/sandbox", "/exit"),
+    "help_group_projects": ("/project", "/list", "/load", "/delete", "/prompt-prefix"),
     "help_group_chats": ("/clear", "/resume", "/rename", "/chat", "/effort", "/history",
                          "/compact", "/clear_chat", "/clear_project_data"),
     "help_group_models": (
         "/connect", "/quickstart", "/model", "/add-provider", "/add-model", "/models", "/providers",
         "/set-provider-field", "/set-model-field", "/remove-provider", "/remove-model",
         "/set-main-model", "/set-worker-model", "/set-team-model", "/set-model-param",
-        "/profile", "/num-ctx", "/thinking", "/features", "/temperature",
+        "/profile", "/num-ctx", "/thinking", "/features", "/temperature", "/image-gen",
     ),
     "help_group_skills": ("/skills", "/lsskills", "/addskill", "/rmskill",
                           "/list_assets", "/load_asset"),
@@ -1746,6 +1746,7 @@ async def cmd_exit(_state: REPLState, _args: list[str]) -> str:
 # Imported at the end so the registry above already exists when they do.
 from . import cli_catalog  # noqa: E402,F401  (import for side effect)
 from . import cli_model_settings  # noqa: E402,F401  (import for side effect)
+from . import cli_settings  # noqa: E402,F401  (import for side effect)
 from . import cli_connectors  # noqa: E402,F401  (import for side effect)
 from . import cli_plugins  # noqa: E402,F401  (import for side effect)
 from . import cli_quickstart  # noqa: E402,F401  (import for side effect)

@@ -308,6 +308,9 @@ Recognized commands:
 * `/set-provider-field` or `/set_provider_field` `<id> <field> <value>`: change one field of a provider connection
 * `/set-model-field` or `/set_model_field` `<id> <field> <value>`: change one field of a catalog model (for every project using it)
 * `/profile [concise | detailed]`, `/num-ctx` or `/num_ctx` `[<tokens> | auto]`, `/thinking [on | off]`, `/features [<group>,... | +<group> -<group> | none]`, `/temperature [<value> | default]` (CLI only): change that setting of the model this chat runs on, in the catalog (every chat on that model); a menu or the current value with no argument
+* `/image-gen` or `/image_gen` `[on | off | model [<id> | none] | size <WxH> | folder <dir> | route <name>]` (CLI only): the model that generates images, and the defaults of its files
+* `/sandbox [on | off | image <name> | network bridge|none | pull | recreate]` (CLI only): run your commands in a Docker container; with no argument, its state
+* `/prompt-prefix` or `/prompt_prefix` `[<text> | clear]` (CLI only): the text put before the user's messages in this project
 * `/remove-provider` or `/remove_provider` `<id>`, `/remove-model` or `/remove_model` `<id>`: remove a connection (only when no model uses it) or a catalog model
 * `/set-main-model <id>`: set primary model
 * `/set-worker-model <id>`: set the model helpers run on (the worker model)
@@ -338,7 +341,7 @@ When the user asks you to add, configure or switch a provider or model, do it yo
 * `/thoughts [on|off]` / `/tools [on|off]`: show or hide reasoning and tool calls *(command-line interface only)*
 * `/compile [file.tex]`: compile the project with Tectonic *(command-line interface only)*
 * `/monitors [list|info|pause|resume|cancel|test]`: manage the background monitors, the same as `opalabotcli monitors` *(command-line interface only)*
-* `/connectors [list|add|add-stdio|connect|disconnect|tools|on|off|approval|remove]` (also `/mcp`): manage the MCP connectors, external services whose tools you can use; in the desktop app the same is done in the Connectors panel *(command-line interface only)*
+* `/connectors [list|add|add-stdio|connect|disconnect|tools|scopes|on|off|approval|remove]` (also `/mcp`): manage the MCP connectors, external services whose tools you can use; in the desktop app the same is done in the Connectors panel *(command-line interface only)*
 * `/plugins [list|install <folder>|remove|on|off|approval <name> ...]`: manage plugins, folders in Claude Code's layout that bring hooks, MCP servers and skills *(command-line interface only)*
 * `/exit` or `/quit`: exit OpalaBot
 

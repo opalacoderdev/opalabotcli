@@ -289,14 +289,14 @@ def test_the_project_container_mounts_the_project_and_outside_skill_folders(proj
     assert (kw["user"], kw["env"], kw["pull"]) == ("1000:1000", {"HOME": "/tmp"}, "never")
 
 
-def test_a_missing_image_points_to_the_pull_button(project, monkeypatch):
+def test_a_missing_image_points_to_the_pull_command(project, monkeypatch):
     monkeypatch.setattr(docker_sandbox, "find_docker_bin", lambda: "/usr/bin/docker")
     monkeypatch.setattr(docker_sandbox, "_container_user", lambda _bin: None)
     failure = (False, "Failed to create container x: Error response from daemon: No such image: python:3.12-slim")
     with patch.object(DockerContainerManager, "ensure_container", return_value=failure):
         ok, message = docker_sandbox.ensure_project_container()
     assert not ok
-    assert "pull it in Settings" in message
+    assert "/sandbox pull" in message
 
 
 def test_container_path_maps_the_project_and_skill_folders(project, tmp_path, monkeypatch):

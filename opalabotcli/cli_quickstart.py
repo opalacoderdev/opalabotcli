@@ -20,7 +20,7 @@ import sys
 
 from rich.markup import escape as _escape
 
-from . import quickstart
+from . import local_models, quickstart
 from . import terminal as T
 from .cli_commands import REPLState, _registry
 from .i18n import _
@@ -119,9 +119,54 @@ def _install_ollama() -> bool:
     return True
 
 
+def _local_model_label(model: local_models.LocalModel, total_gb: float | None, downloaded: set[str]) -> str:
+    """One line of the list: size, memory, inputs and licence, then what to know before picking it."""
+    label = _(
+        "cli_quickstart_local_model", label=model.label, size=f"{model.download_gb:.1f} GB",
+        memory=f"{model.memory_gb:.1f} GB", licence=model.licence,
+        inputs=_("cli_quickstart_local_text_images" if model.images else "cli_quickstart_local_text"),
+    )
+    if model.restricted_licence:
+        label += _("cli_quickstart_local_restricted")
+    if model.name in downloaded:
+        label += _("cli_quickstart_local_downloaded")
+    if not local_models.fits_in_memory(model, total_gb):
+        label += _("cli_quickstart_local_too_big", total=f"{total_gb:.1f} GB")
+    return label
+
+
+def choose_local_model() -> local_models.LocalModel | None:
+    """Let the user pick a local model; None when they would rather not install one."""
+    from .ollama_manager import list_local_model_names
+
+    total_gb = local_models.total_memory_gb()
+    downloaded = list_local_model_names() or set()  # the server may be down: then nothing is marked
+    offered = {_local_model_label(m, total_gb, downloaded): m for m in local_models.load_local_models()}
+    choice = T.choose(_("cli_quickstart_local_title"), [*offered, _("cli_quickstart_local_none")])
+    return offered.get(choice)
+
+
+def _enough_disk(model: local_models.LocalModel) -> bool:
+    """Whether to go on with the download: asks when the disk looks too full for it."""
+    from .ollama_manager import list_local_model_names
+
+    if model.name in (list_local_model_names() or set()):
+        return True
+    free = local_models.free_disk_gb()
+    if free is None or free > model.download_gb:
+        return True
+    T.warning(_("cli_quickstart_local_low_disk", size=f"{model.download_gb:.1f} GB", free=f"{free:.1f} GB"))
+    # Asked, not refused: Ollama may run as another user, with its models on another disk.
+    return T.confirm(_("cli_quickstart_local_low_disk_confirm"), default=False)
+
+
 def setup_local_ollama() -> dict | None:
-    """Install Ollama if needed, download the small model, and register it."""
+    """Let the user pick a model, install Ollama if needed, download the model and register it."""
     from .ollama_manager import OllamaPullError, check_ollama_status, ensure_ollama_running
+
+    choice = choose_local_model()
+    if choice is None:
+        return None
 
     status = check_ollama_status()
     if not status.get("installed"):
@@ -135,14 +180,16 @@ def setup_local_ollama() -> dict | None:
         T.error(_("cli_quickstart_ollama_not_running"))
         return None
 
-    name = quickstart.LOCAL_MODEL_NAME
+    if not _enough_disk(choice):
+        return None
+    name = choice.name
     T.info(_("cli_quickstart_ollama_pulling", model=name))
     try:
         _pull_with_progress(name)
     except OllamaPullError as exc:
         T.error(_("cli_quickstart_ollama_pull_failed", model=name, reason=str(exc)))
         return None
-    return quickstart.register_local_ollama_model(name)
+    return quickstart.register_local_ollama_model(name, thinking=choice.thinking, images=choice.images)
 
 
 async def setup_openrouter() -> dict | None:
@@ -183,7 +230,7 @@ async def run_quickstart() -> dict | None:
     user can pick another one. Typing `cancel` leaves the menu; `exit` leaves
     the application, as at every other prompt.
     """
-    local = _("cli_quickstart_option_local", model=quickstart.LOCAL_MODEL_NAME)
+    local = _("cli_quickstart_option_local")
     openrouter = _("cli_quickstart_option_openrouter")
     opencode = _("cli_quickstart_option_opencode", model=quickstart.OPENCODE_GO_MODEL_NAME)
     manual = _("cli_quickstart_option_manual")
@@ -238,8 +285,8 @@ async def offer_at_startup() -> dict | None:
     description="Set up a ready-to-use model in one step (local Ollama, OpenRouter, OpenCode Go)",
     details="Offers three ready configurations and registers the chosen one as the\n"
             "global default model:\n\n"
-            f"  local Ollama   installs Ollama if needed, downloads {quickstart.LOCAL_MODEL_NAME}\n"
-            "                 (~730 MB) and runs it on this machine\n"
+            "  local Ollama   you pick a small model from a list; installs Ollama if needed,\n"
+            "                 downloads the model and runs it on this machine\n"
             "  OpenRouter     signs in in the browser and adds the free model openrouter/free\n"
             f"  OpenCode Go    asks for your OpenCode Go key and adds {quickstart.OPENCODE_GO_MODEL_NAME}\n\n"
             "Opens by itself the first time the CLI starts with an empty model catalog.\n"

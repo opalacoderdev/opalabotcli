@@ -34,14 +34,15 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - The quick-start model holds the `catalog` tools: it can add providers and models.
 - `/profile`, `/num-ctx`, `/thinking`, `/features`, `/temperature`.
 - README and site.
+- The quick start lets the user pick the local model from a list (contract §13).
 - `/guide`, and the guide rewritten for the CLI in both languages, checked against the
   program by `tests/test_tutorial.py` (PROJECT_DESIGN §2.11).
 
 ## Next, in order
 
-1. **Local model choice** (contract §13): a first-run list of open-licence models, gated
-   by `scripts/agent_bench`. Candidates: Granite 4.0 1B, Qwen3.5 2B, Gemma 4 E2B,
-   against the current `lfm2.5-thinking`, which stays the default until then.
+1. **Local model setup for the GUI** (contract §13): `opalabotcli setup local --list --json`
+   and `--model <id>`, over the list the quick start already uses (`local_models.py`); and
+   the `llama-server` fallback where Ollama cannot be installed.
 2. **Settings that lost their dialog**: the Docker sandbox (`sandbox.json`), image
    generation (`image_gen.json`), a project's prompt prefix and a connector's OAuth
    scopes have no command; the guide tells the user to edit the file, or to ask the agent.

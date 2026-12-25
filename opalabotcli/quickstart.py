@@ -5,13 +5,13 @@ model) and a dozen fields. On a fresh install that is the whole distance between
 installing OpalaBot and the first answer. The quick start offers three ready
 configurations and registers each with fields known to work:
 
-* **Local Ollama** -- a small reasoning model with tool calling
-  (``lfm2.5-thinking:latest``, 1.2B parameters, ~730 MB), served on this machine.
+* **Local Ollama** -- a small model with tool calling, served on this machine,
+  which the user picks from a short list (``opalabotcli/local_models.py``).
   It runs under the ``concise`` prompt profile with ``QUICKSTART_FEATURES``: the
   request with every feature in detail (~23k tokens) is read from scratch, at a
   few hundred tokens per second, on a CPU-only host (PROJECT_DESIGN 2.8, prompt
-  profiles). Its window is set to 32,768 tokens, the context length on the
-  model card, above the selection's 8,192 minimum.
+  profiles). Its window is set to 32,768 tokens, which every listed model
+  supports, above the selection's 8,192 minimum.
 * **OpenRouter** -- the OAuth sign-in the desktop app uses
   (``opalabotcli/openrouter_oauth.py``), which provisions ``openrouter/free``.
 * **OpenCode Go** -- ``claude-haiku-5-5`` through OpenCode Go's
@@ -40,7 +40,6 @@ from .prompt_profiles import DEFAULT_FEATURES, normalize_features
 #: catalog tools, so the first model can register providers and models.
 QUICKSTART_FEATURES: tuple[str, ...] = tuple(normalize_features([*DEFAULT_FEATURES, "catalog"]))
 
-LOCAL_MODEL_NAME = "lfm2.5-thinking:latest"
 LOCAL_MODEL_NUM_CTX = 32768
 #: A small model on a CPU-bound host reads every prompt token from scratch:
 #: the concise profile with the default features keeps the request near 3k.
@@ -89,8 +88,11 @@ def make_default(model_id: str) -> Dict[str, Any]:
     return models_store.set_default_model(model_id)
 
 
-def register_local_ollama_model(name: str = LOCAL_MODEL_NAME) -> Dict[str, Any]:
+def register_local_ollama_model(name: str, *, thinking: bool = True, images: bool = False) -> Dict[str, Any]:
     """Register *name* under the local Ollama connection and return its entry.
+
+    *images* declares a vision model (``force_vision``): LiteLLM's registry does
+    not know the local ones, and images would not be sent to it.
 
     The model must already be downloaded; registering one that is not would
     leave a default that fails on the first message. A model already registered
@@ -101,12 +103,14 @@ def register_local_ollama_model(name: str = LOCAL_MODEL_NAME) -> Dict[str, Any]:
     if existing is not None:
         return existing
     model_id = models_store.suggest_model_id("ollama", name, connection_id)
+    vision = {"force_vision": True} if images else {}
     models_store.add_or_update_model({
+        **vision,
         "id": model_id,
         "connection_id": connection_id,
         "provider": "ollama",
         "name": name,
-        "supports_thinking": True,
+        "supports_thinking": thinking,
         "num_ctx": LOCAL_MODEL_NUM_CTX,
         "prompt_profile": LOCAL_MODEL_PROMPT_PROFILE,
         "prompt_features": list(QUICKSTART_FEATURES),

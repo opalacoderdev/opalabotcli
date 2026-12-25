@@ -101,8 +101,9 @@ uv tool install "git+https://github.com/opalacoderdev/opalabotcli"
 ```
 
 `opalabotcli --version` confere. Depois rode `opalabotcli`: sem nenhum modelo cadastrado, ele
-oferece um modelo local do Ollama (gratuito, privado, cerca de 730 MB), o login no OpenRouter,
-uma chave do OpenCode Go, ou pular. `/quickstart` abre o mesmo menu depois.
+oferece um modelo local do Ollama (gratuito, privado), o login no OpenRouter, uma chave do
+OpenCode Go, ou pular. No modelo local, você escolhe um de uma lista (de 0,7 a 4,6 GB) que
+mostra a memória usada, a licença e se ele aceita imagens. `/quickstart` abre o mesmo menu depois.
 
 **Atualizar** — `pipx upgrade opalabotcli`, ou `uv tool upgrade opalabotcli`.
 

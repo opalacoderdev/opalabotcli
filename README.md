@@ -40,8 +40,8 @@ uv tool install "git+https://github.com/opalacoderdev/opalabotcli"
 Run `opalabotcli`. With no model registered yet it opens a short menu:
 
 - **Local Ollama**: free and private. On Linux it installs Ollama for your user, with no
-  administrator password, and downloads a small model of about 730 MB. Windows and macOS
-  use Ollama's own installer. It runs on a CPU, slowly; a GPU helps.
+  administrator password. You pick a small model from a list (0.7 to 4.6 GB) that shows
+  its memory use and licence. Windows and macOS use Ollama's own installer. It runs on a CPU, slowly; a GPU helps.
 - **OpenRouter**: sign in in the browser and use its free models.
 - **OpenCode Go**: use your OpenCode Go subscription.
 - Or register a provider and a model yourself, or skip for now.

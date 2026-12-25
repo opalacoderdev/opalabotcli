@@ -36,7 +36,7 @@ This document describes the software architecture and project-level design decis
 
 **ACP, the rest of the profile, done:** config options (`acp_options.py`), slash commands, usage, the session title and the client's files; contract §3.8 has the behaviour. What serves other front-ends too: `text_files.py`, where an editor front-end installs a `TextFileClient` for a turn (`set_text_file_client`) and the text file tools read and write through it -- a failure of the editor is the tool's error, never a silent read of the older file on disk, and a file read that way is recorded as seen by the hash of its text, since unsaved typing does not touch the disk; and `agent_stdin.handle_slash_command(confirm=, refuse=)`, which answers a command's questions directly, lets the front-end decline a command, and cancels the command when the call is cancelled. The settings shared with the REPL commands have one implementation (`cli_commands.main_agent_model`, `catalog_entry`, `chat_effort_levels`; `cli_model_settings.store_model_settings`).
 
-**Not yet done (see the contract §10 and §3.8):** the CLI's own distribution, a README written for the CLI, and the local-model choice at first run (contract §13). The Asset Store (skills and MCP plugins) stays; its LaTeX templates left with the desktop app.
+**Not yet done (see the contract §10 and §3.8):** the CLI's own distribution, a README written for the CLI, and `opalabotcli setup local` for the GUI (contract §13). The Asset Store (skills and MCP plugins) stays; its LaTeX templates left with the desktop app.
 
 **Sections below that describe removed components:** 2.3.1, 2.4, 2.5, 2.9, 2.10, 2.11 (the guide), 2.13 and its subsections, 2.14, 2.15, 2.16, 2.17, 2.21, 2.34, and the parts of 2.1 about the HTTP server, the session boundary, Tectonic and the excerpt actions.
 
@@ -984,8 +984,14 @@ without a model of its own — runs on it; a project whose own default differs i
 the menu. `opalabot -p` never opens it (a script has nobody to answer); its
 `cli_no_model_configured` error names `/quickstart`.
 
-- **Local Ollama — `lfm2.5-thinking:latest`.** A 1.2B reasoning model with native tool
-  calling (`/api/show` reports `completion, tools, thinking`), ~730 MB. When Ollama is
+- **Local Ollama — the user picks the model** (decided 2026-12-25). A second menu lists
+  `local_models.json` (read by `local_models.py`): LFM2.5 Thinking 1.2B, Granite 4.0 1B,
+  Qwen3.5 2B and Gemma 4 E2B, all with native tool calling per Ollama's `/api/show`. Each
+  line shows download size, memory with the 32,768-token window (measured), inputs and
+  licence; LFM's revenue cap is stated. Nothing is recommended or preselected. A model
+  larger than the machine's RAM less 2 GB is marked, not hidden (GPU memory is not
+  considered), and a disk too full for the download is asked about first. Models that take
+  images are registered with `force_vision`, since LiteLLM does not know them. When Ollama is
   missing, on Windows and macOS the menu shows the official installer command (`irm
   https://ollama.com/install.ps1 | iex`, `curl -fsSL https://ollama.com/install.sh | sh` —
   `ollama_manager.ollama_install_command`), asks, and runs it **in this terminal** so its
@@ -1014,7 +1020,7 @@ the menu. `opalabot -p` never opens it (a script has nobody to answer); its
   (`models_store.ensure_local_ollama_connection`, shared with the local-model import, never
   overwriting a connection the user saved), with `supports_thinking`, the **concise** prompt
   profile with `quickstart.QUICKSTART_FEATURES` and `num_ctx` **32768**
-  (the model card's context length). The detailed profile with every feature (~23k tokens)
+  (within every listed model's context length). The detailed profile with every feature (~23k tokens)
   does not fit what a CPU host can afford, and Ollama truncates from the front, dropping
   the instructions (§2.8, prompt profiles).
 - **Every quick-start model holds the catalog tools** (`QUICKSTART_FEATURES` = the default

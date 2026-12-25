@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "measured": "2026-12-25, Ollama 0.40.25, CPU only; memory_gb is with a 32768-token window",
+  "models": [
+    {
+      "name": "lfm2.5-thinking:latest",
+      "label": "LFM2.5 Thinking 1.2B",
+      "download_gb": 0.73,
+      "memory_gb": 1.3,
+      "licence": "LFM Open License v1.0",
+      "restricted_licence": true,
+      "thinking": true,
+      "images": false
+    },
+    {
+      "name": "hf.co/ibm-granite/granite-4.0-1b-GGUF:Q4_K_M",
+      "label": "Granite 4.0 1B",
+      "download_gb": 1.02,
+      "memory_gb": 3.9,
+      "licence": "Apache-2.0",
+      "restricted_licence": false,
+      "thinking": false,
+      "images": false
+    },
+    {
+      "name": "qwen3.5:2b",
+      "label": "Qwen3.5 2B",
+      "download_gb": 2.68,
+      "memory_gb": 3.1,
+      "licence": "Apache-2.0",
+      "restricted_licence": false,
+      "thinking": true,
+      "images": true
+    },
+    {
+      "name": "gemma4:e2b",
+      "label": "Gemma 4 E2B",
+      "download_gb": 4.59,
+      "memory_gb": 4.8,
+      "licence": "Apache-2.0",
+      "restricted_licence": false,
+      "thinking": true,
+      "images": true
+    }
+  ]
+}

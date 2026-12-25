@@ -13,10 +13,11 @@ import json
 import pytest
 
 import opalabotcli.terminal as T
-from opalabotcli import cli_catalog, cli_quickstart, models_store, ollama_manager, quickstart
+from opalabotcli import cli_catalog, cli_quickstart, local_models, models_store, ollama_manager, quickstart
 from opalabotcli.cli_commands import COMMAND_GROUPS, _registry
 
-LOCAL_ID = "ollama/lfm2.5-thinking:latest"
+LFM = "lfm2.5-thinking:latest"
+LOCAL_ID = f"ollama/{LFM}"
 OPENCODE_ID = "openai/claude-haiku-5-5"
 
 
@@ -43,6 +44,8 @@ def menu(monkeypatch):
 
 
 LOCAL, OPENROUTER, OPENCODE, MANUAL, SKIP = range(5)
+# The second menu, after LOCAL.
+PICK_LFM, PICK_GRANITE, PICK_QWEN, PICK_GEMMA, PICK_NONE = range(5)
 
 
 def ollama_ready(monkeypatch, *, installed=True, pulls=None):
@@ -51,6 +54,8 @@ def ollama_ready(monkeypatch, *, installed=True, pulls=None):
         lambda: {"installed": installed, "running": installed, "version": "0.40.21", "is_supported": True},
     )
     monkeypatch.setattr(ollama_manager, "ensure_ollama_running", lambda: True)
+    monkeypatch.setattr(ollama_manager, "list_local_model_names", lambda: set())
+    monkeypatch.setattr(local_models, "free_disk_gb", lambda: 500.0)
 
     def fake_pull(name, on_progress=None):
         if pulls is not None:
@@ -72,7 +77,7 @@ def test_catalog_is_empty_only_without_connections_and_models(catalog):
 
 
 def test_local_model_is_registered_for_a_small_host(catalog):
-    model = quickstart.register_local_ollama_model()
+    model = quickstart.register_local_ollama_model(LFM)
     assert model["id"] == LOCAL_ID
     assert model["connection_id"] == "ollama-local"
     assert model["provider"] == "ollama"
@@ -91,8 +96,8 @@ def test_local_model_keeps_the_users_ollama_connection_and_is_not_duplicated(cat
         "id": "ollama-local", "label": "Mine", "provider": "ollama_chat",
         "api_key": "", "api_base": "http://localhost:11434",
     })
-    first = quickstart.register_local_ollama_model()
-    second = quickstart.register_local_ollama_model()
+    first = quickstart.register_local_ollama_model(LFM)
+    second = quickstart.register_local_ollama_model(LFM)
     assert first["id"] == second["id"]
     assert len(models_store.load_models()) == 1
     assert models_store.get_connection("ollama-local")["label"] == "Mine"
@@ -135,7 +140,7 @@ def test_opencode_go_refuses_an_empty_key(catalog):
 
 def test_local_option_pulls_the_model_and_makes_it_the_default(catalog, menu, monkeypatch):
     answers, _shown = menu
-    answers.append(LOCAL)
+    answers.extend([LOCAL, PICK_LFM])
     pulls: list[str] = []
     ollama_ready(monkeypatch, pulls=pulls)
 
@@ -148,7 +153,7 @@ def test_local_option_pulls_the_model_and_makes_it_the_default(catalog, menu, mo
 
 def test_a_failed_pull_registers_nothing_and_returns_to_the_menu(catalog, menu, monkeypatch):
     answers, shown = menu
-    answers.extend([LOCAL, SKIP])
+    answers.extend([LOCAL, PICK_LFM, SKIP])
     ollama_ready(monkeypatch)
 
     def failing_pull(name, on_progress=None):
@@ -157,15 +162,76 @@ def test_a_failed_pull_registers_nothing_and_returns_to_the_menu(catalog, menu, 
     monkeypatch.setattr(ollama_manager, "pull_model", failing_pull)
 
     assert asyncio.run(cli_quickstart.run_quickstart()) is None
-    assert len(shown) == 2
+    assert len(shown) == 3  # the menu, the models, the menu again
     assert quickstart.catalog_is_empty()
+
+
+@pytest.mark.parametrize("pick, name, thinking, images", [
+    (PICK_GRANITE, "hf.co/ibm-granite/granite-4.0-1b-GGUF:Q4_K_M", False, False),
+    (PICK_QWEN, "qwen3.5:2b", True, True),
+    (PICK_GEMMA, "gemma4:e2b", True, True),
+])
+def test_the_picked_local_model_is_pulled_and_registered_with_what_it_accepts(
+    catalog, menu, monkeypatch, pick, name, thinking, images,
+):
+    from opalabotcli.config import model_supports_vision
+
+    answers, _shown = menu
+    answers.extend([LOCAL, pick])
+    pulls: list[str] = []
+    ollama_ready(monkeypatch, pulls=pulls)
+
+    model = asyncio.run(cli_quickstart.run_quickstart())
+
+    assert pulls == [name] and model["name"] == name
+    assert bool(model.get("supports_thinking")) is thinking
+    assert model_supports_vision(model["id"], model) is images
+    assert models_store.get_default_model_id() == model["id"]
+
+
+def test_no_local_model_installs_nothing_and_returns_to_the_menu(catalog, menu, monkeypatch):
+    answers, _shown = menu
+    answers.extend([LOCAL, PICK_NONE, SKIP])
+    ollama_ready(monkeypatch, installed=False)
+    monkeypatch.setattr(cli_quickstart, "_install_ollama", lambda: pytest.fail("nothing was picked"))
+    assert asyncio.run(cli_quickstart.run_quickstart()) is None
+    assert quickstart.catalog_is_empty()
+
+
+def test_the_list_marks_what_does_not_fit_is_restricted_or_already_there(catalog, menu, monkeypatch):
+    answers, shown = menu
+    answers.append(PICK_NONE)
+    ollama_ready(monkeypatch)
+    monkeypatch.setattr(ollama_manager, "list_local_model_names", lambda: {"qwen3.5:2b"})
+    monkeypatch.setattr(local_models, "total_memory_gb", lambda: 6.0)
+    assert cli_quickstart.choose_local_model() is None
+    lfm, granite, qwen, gemma, _none = shown[0]
+    assert "US$ 10" in lfm and "US$ 10" not in granite + qwen + gemma
+    assert "6.0 GB" in gemma and "6.0 GB" not in lfm + granite + qwen
+    assert cli_quickstart._("cli_quickstart_local_downloaded") in qwen
+
+
+def test_a_full_disk_is_asked_about_before_the_download(catalog, menu, monkeypatch):
+    answers, _shown = menu
+    answers.extend([LOCAL, PICK_GEMMA, SKIP])
+    pulls: list[str] = []
+    ollama_ready(monkeypatch, pulls=pulls)
+    monkeypatch.setattr(local_models, "free_disk_gb", lambda: 1.0)
+    monkeypatch.setattr(T, "confirm", lambda prompt, default=True: default)
+    assert asyncio.run(cli_quickstart.run_quickstart()) is None
+    assert pulls == [] and quickstart.catalog_is_empty()
+
+
+def test_this_machines_memory_and_disk_are_read():
+    assert local_models.total_memory_gb() > 0
+    assert local_models.free_disk_gb() > 0
 
 
 def test_installing_ollama_asks_first_and_runs_the_official_installer(catalog, menu, monkeypatch):
     """Windows and macOS: Ollama's own installer."""
     monkeypatch.setattr(ollama_manager, "installs_ollama_itself", lambda: False)
     answers, _shown = menu
-    answers.extend([LOCAL, SKIP])
+    answers.extend([LOCAL, PICK_LFM, SKIP])
     ollama_ready(monkeypatch, installed=False)
     calls = []
     monkeypatch.setattr(cli_quickstart.subprocess, "call", lambda cmd: calls.append(cmd) or 0)
@@ -177,7 +243,7 @@ def test_installing_ollama_asks_first_and_runs_the_official_installer(catalog, m
     assert quickstart.catalog_is_empty()
 
     # Accepted: the installer runs, then the model is pulled and registered.
-    answers.append(LOCAL)
+    answers.extend([LOCAL, PICK_LFM])
     monkeypatch.setattr(T, "confirm", lambda prompt, default=True: True)
     statuses = iter([
         {"installed": False, "running": False, "version": None, "is_supported": False},
@@ -192,7 +258,7 @@ def test_installing_ollama_asks_first_and_runs_the_official_installer(catalog, m
 def test_a_failed_installer_registers_nothing(catalog, menu, monkeypatch):
     monkeypatch.setattr(ollama_manager, "installs_ollama_itself", lambda: False)
     answers, _shown = menu
-    answers.extend([LOCAL, SKIP])
+    answers.extend([LOCAL, PICK_LFM, SKIP])
     ollama_ready(monkeypatch, installed=False)
     monkeypatch.setattr(T, "confirm", lambda prompt, default=True: True)
     monkeypatch.setattr(cli_quickstart.subprocess, "call", lambda cmd: 1)
@@ -203,7 +269,7 @@ def test_a_failed_installer_registers_nothing(catalog, menu, monkeypatch):
 def test_opencode_option_reads_the_key_and_takes_over_the_default(catalog, menu, monkeypatch):
     answers, _shown = menu
     answers.append(OPENCODE)
-    quickstart.register_local_ollama_model()  # an existing default
+    quickstart.register_local_ollama_model(LFM)  # an existing default
     prompts = []
 
     def fake_prompt_line(label, default="", *, secret=False):
@@ -281,7 +347,7 @@ def test_startup_offer_only_for_an_empty_catalog_at_a_terminal(catalog, menu, mo
     asyncio.run(cli_quickstart.offer_at_startup())
     assert len(shown) == 1
 
-    quickstart.register_local_ollama_model()
+    quickstart.register_local_ollama_model(LFM)
     asyncio.run(cli_quickstart.offer_at_startup())
     assert len(shown) == 1  # not offered again once something is registered
 
@@ -385,7 +451,7 @@ def test_the_first_model_can_register_providers_and_models(catalog):
     from opalabotcli.prompt_profiles import DEFAULT_FEATURES
 
     assert set(quickstart.QUICKSTART_FEATURES) == {*DEFAULT_FEATURES, "catalog"}
-    local = quickstart.register_local_ollama_model()
+    local = quickstart.register_local_ollama_model(LFM)
     opencode = quickstart.register_opencode_go("sk-go")
     for model in (local, opencode):
         assert list(models_store.get_model(model["id"])["prompt_features"]) == list(quickstart.QUICKSTART_FEATURES)

@@ -352,7 +352,13 @@ the GUI must bundle `opalabotcli` or recommend the `.deb`.
 
 ## 13. Local model at first run
 
-Decided 2026-12-23. To be done after the identity rename and `opalabotcli acp`.
+Decided 2026-12-23. **Changed by the user on 2026-12-25, and done in the REPL:** the
+benchmark has been run, and the user chooses. The quick start lists the four
+measured candidates with no preselection and no recommendation, the current LFM
+included with its licence restriction stated (PROJECT_DESIGN §2.20.3). This
+replaces the preselection, the benchmark gate and the exclusion of LFM below.
+Ollama checks the download's checksums and resumes it, so the data file holds none.
+**Not done:** `opalabotcli setup local`, and the `llama-server` fallback.
 
 - **Choice, not a fixed model.** The first-run quick start keeps its options
   (local, OpenRouter, OpenCode Go, manual, skip). "Local" opens a short list of

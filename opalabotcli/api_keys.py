@@ -45,9 +45,11 @@ def ensure_api_key(model: str) -> bool:
     # Set in current process
     os.environ[env_var] = key
 
-    save = Confirm.ask("Do you want to save this key to ~/.opalabotcli/.env for future sessions?", default=True)
+    from .config import get_opalabot_home
+
+    save = Confirm.ask(f"Do you want to save this key to {get_opalabot_home()}/.env for future sessions?", default=True)
     if save:
-        env_path = pathlib.Path.home() / ".opalabotcli" / ".env"
+        env_path = pathlib.Path(get_opalabot_home()) / ".env"
         env_path.parent.mkdir(parents=True, exist_ok=True)
         
         lines = []

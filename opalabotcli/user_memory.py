@@ -6,7 +6,7 @@ Two layers sit above a project's own instructions and core memory:
   read on every turn of every project, the way ``~/.claude/CLAUDE.md`` is for
   Claude Code. The agent never writes it.
 * **User memory** -- short entries the agent records about the user (with the
-  user's approval of each one) or the user adds. A project
+  user's approval of each one) or the user adds with /memory. A project
   takes part only when its ``user_memory_mode`` says so: ``off`` (the default)
   neither reads nor writes it, ``read`` renders it into the prompt, ``write``
   also offers the agent the tools that change it.
@@ -180,7 +180,7 @@ class UserMemoryStore:
             raise UserMemoryError(
                 f"User memory is full ({USER_MEMORY_MAX_CHARS} characters, shown in every "
                 "request of every project that uses it). Remove entries that no longer hold "
-                "(forget_user_memory) before adding this one."
+                "(forget_user_memory, or /memory forget <id>) before adding this one."
             )
 
     def add(

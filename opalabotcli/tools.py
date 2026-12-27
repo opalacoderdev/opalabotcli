@@ -3977,7 +3977,7 @@ def _require_user_memory_writes(tool: str) -> None:
     if _user_memory_mode() != "write":
         raise ValueError(
             f"{tool}: this project does not write to the user memory (its setting is "
-            f"'{_user_memory_mode()}'). The user can change it in the project settings."
+            f"'{_user_memory_mode()}'). The user can change it with /memory write."
         )
 
 
@@ -4290,7 +4290,7 @@ def web_search(query: str, max_results: int = 5) -> str:
     if not is_enabled():
         return (
             "[web_search] Web search is currently disabled. "
-            "The user can enable it by setting \"enabled\": true in ~/.opalabotcli/web_search.json."
+            "The user can enable it with /web-search on."
         )
 
     # Bridge the async do_search into the synchronous tool interface.

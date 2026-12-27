@@ -5,7 +5,7 @@ import asyncio
 import pytest
 
 import opalabotcli.terminal as T
-from opalabotcli import cli_settings, docker_sandbox, image_gen_config, models_store, sandbox_config
+from opalabotcli import cli_settings, docker_sandbox, image_gen_config, models_store, sandbox_config, web_search_config
 from opalabotcli.cli_commands import REPLState, _registry
 from opalabotcli.connectors import store as connectors
 from opalabotcli.project import ProjectStore
@@ -15,6 +15,7 @@ from opalabotcli.project import ProjectStore
 def cli(tmp_path, monkeypatch):
     monkeypatch.setattr(models_store, "_MODELS_STORE_PATH", tmp_path / "models.json")
     monkeypatch.setattr(image_gen_config, "_CONFIG_PATH", tmp_path / "image_gen.json")
+    monkeypatch.setattr(web_search_config, "_CONFIG_PATH", tmp_path / "web_search.json")
     monkeypatch.setattr(connectors, "connectors_path", lambda: str(tmp_path / "connectors.json"))
     monkeypatch.setattr(docker_sandbox, "verify_docker",
                         lambda: {"ready": False, "problem": "no docker here", "action_command": "fix it"})
@@ -155,3 +156,74 @@ def test_scopes_without_oauth_are_refused(cli):
     run(state, "/connectors add y https://y.example/mcp")
     run(state, "/connectors scopes y a")
     assert [level for level, _msg in said] == ["error", "success", "error"]
+
+
+def test_memory_mode_and_entries(cli, capsys):
+    from opalabotcli.user_memory import UserMemoryStore
+
+    state, said = cli
+    entries = UserMemoryStore(state.store.db_path)
+    run(state, "/memory add I prefer short answers.")
+    run(state, "/memory write")
+    assert state.store.load("p", chat_id="c1").user_memory_mode == "write"
+    assert "I prefer short answers." in capsys.readouterr().out
+    assert said[-1][0] == "warning" and "/features +memory" in said[-1][1]  # the model lacks the tools
+    entry = entries.list()[0]
+    assert entry["author"] == "user"  # so an edited question never takes it back
+    run(state, f"/memory edit #{entry['id']} I prefer long answers.")
+    assert entries.list()[0]["content"] == "I prefer long answers."
+    run(state, f"/memory forget {entry['id']}")
+    assert entries.list() == []
+    said.clear()
+    for line in ("/memory forget 99", "/memory forget x", "/memory add", "/memory maybe", "/memory edit 1"):
+        run(state, line)
+    assert [level for level, _msg in said] == ["error"] * 5
+    run(state, "/memory off")
+    assert state.store.load("p", chat_id="c1").user_memory_mode == "off"
+
+
+def test_web_search_settings(cli, monkeypatch):
+    from opalabotcli import cli_catalog
+
+    state, said = cli
+    checked = []
+
+    async def answer(url, tool, key=""):
+        checked.append((url, tool, key))
+        return {"ok": True}
+
+    monkeypatch.setattr(web_search_config, "test_mcp", answer)
+    monkeypatch.setattr(cli_catalog, "_prompt_line", lambda label, secret=False: "s3cret" if secret else "")
+    run(state, "/web-search off")
+    assert not web_search_config.is_enabled()
+    run(state, "/web-search on")
+    run(state, "/web-search mcp-key")
+    assert said[-1][0] == "error"  # no server yet
+    run(state, "/web-search mcp http://localhost:1/mcp find")
+    run(state, "/web-search mcp-key")
+    assert checked[-1] == ("http://localhost:1/mcp", "find", "s3cret")
+    run(state, "/web-search")
+    assert not any("s3cret" in msg for _level, msg in said)
+    run(state, "/web-search mcp http://other:1/mcp")
+    assert checked[-1] == ("http://other:1/mcp", "web_search", "")  # the key was the first server's
+    run(state, "/web-search model")
+    assert web_search_config.load_config()["provider"] == "llm_rag"
+    run(state, "/web-search engines")
+    assert web_search_config.load_config()["provider"] == "duckduckgo"
+    before = web_search_config.load_config()
+    said.clear()
+    for line in ("/web-search maybe", "/web-search mcp", "/web-search mcp ftp://x"):
+        run(state, line)
+    assert [level for level, _msg in said] == ["error"] * 3 and web_search_config.load_config() == before
+
+
+def test_the_data_folder_variable_is_honoured(tmp_path):
+    import os
+    import subprocess
+    import sys
+
+    code = ("from opalabotcli import web_search_config, skills; print(web_search_config._CONFIG_PATH);"
+            "print(skills.skill_search_dirs()[0])")
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                         env={**os.environ, "OPALABOTCLI_HOME": str(tmp_path)}).stdout.split()
+    assert out == [str(tmp_path / "web_search.json"), str(tmp_path / "skills")]

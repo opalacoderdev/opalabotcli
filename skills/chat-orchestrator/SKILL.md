@@ -311,6 +311,8 @@ Recognized commands:
 * `/image-gen` or `/image_gen` `[on | off | model [<id> | none] | size <WxH> | folder <dir> | route <name>]` (CLI only): the model that generates images, and the defaults of its files
 * `/sandbox [on | off | image <name> | network bridge|none | pull | recreate]` (CLI only): run your commands in a Docker container; with no argument, its state
 * `/prompt-prefix` or `/prompt_prefix` `[<text> | clear]` (CLI only): the text put before the user's messages in this project
+* `/memory [off | read | write | add <text> | edit <id> <text> | forget <id>]` (CLI only): the user memory shared by projects, and whether this project uses it
+* `/web-search [on | off | engines | model | mcp <url> [<tool>] | mcp-key]` (CLI only): the web search and what answers it
 * `/remove-provider` or `/remove_provider` `<id>`, `/remove-model` or `/remove_model` `<id>`: remove a connection (only when no model uses it) or a catalog model
 * `/set-main-model <id>`: set primary model
 * `/set-worker-model <id>`: set the model helpers run on (the worker model)

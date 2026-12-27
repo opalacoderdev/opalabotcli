@@ -238,8 +238,8 @@ _registry = CommandRegistry()
 #: missing from this map is a bug the help would hide, so a test fails on it.
 COMMAND_GROUPS: dict[str, tuple[str, ...]] = {
     "help_group_session": ("/help", "/guide", "/mode", "/cost", "/usage", "/hooks", "/continue", "/alias",
-                           "/thoughts", "/tools", "/sandbox", "/exit"),
-    "help_group_projects": ("/project", "/list", "/load", "/delete", "/prompt-prefix"),
+                           "/thoughts", "/tools", "/sandbox", "/web-search", "/exit"),
+    "help_group_projects": ("/project", "/list", "/load", "/delete", "/prompt-prefix", "/memory"),
     "help_group_chats": ("/clear", "/resume", "/rename", "/chat", "/effort", "/history",
                          "/compact", "/clear_chat", "/clear_project_data"),
     "help_group_models": (

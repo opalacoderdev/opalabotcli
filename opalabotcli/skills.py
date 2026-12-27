@@ -41,14 +41,16 @@ def skill_search_dirs(project_path: str = "") -> list[str]:
     Target design (docs/specs/06 §5):
       1. <project>/skills/
       2. <project>/.opalabotcli/skills/
-      3. ~/.opalabotcli/skills/
+      3. <data folder>/skills/  (~/.opalabotcli unless configured)
       4. <package>/skills/  and  <repo-root>/skills/  (bundled / mandatory)
     """
+    from .config import get_opalabot_home
+
     dirs: list[str] = []
     if project_path:
         dirs.append(os.path.join(project_path, "skills"))
         dirs.append(os.path.join(project_path, ".opalabotcli", "skills"))
-    dirs.append(os.path.expanduser("~/.opalabotcli/skills"))
+    dirs.append(os.path.join(get_opalabot_home(), "skills"))
     package_dir = os.path.dirname(os.path.abspath(__file__))
     dirs.append(os.path.join(package_dir, "skills"))
     repo_root = os.path.dirname(package_dir)

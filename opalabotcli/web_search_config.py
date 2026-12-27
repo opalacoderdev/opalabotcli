@@ -1,6 +1,6 @@
 """Web search configuration manager for OpalaBot.
 
-Manages the global web search settings persisted at ~/.opalabotcli/web_search.json.
+Manages the global web search settings persisted at <opalabotcli home>/web_search.json.
 
 Config schema:
     {
@@ -22,7 +22,9 @@ import time
 from pathlib import Path
 from typing import Any
 
-_CONFIG_PATH = Path.home() / ".opalabotcli" / "web_search.json"
+from .config import get_opalabot_home
+
+_CONFIG_PATH = Path(get_opalabot_home()) / "web_search.json"
 
 _DEFAULTS: dict[str, Any] = {
     "enabled": True,
@@ -51,7 +53,7 @@ def load_config() -> dict[str, Any]:
 
 
 def save_config(config: dict[str, Any]) -> None:
-    """Persist *config* to ~/.opalabotcli/web_search.json."""
+    """Persist *config*, keeping only known keys."""
     _CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     # Only store known keys
     to_save = {

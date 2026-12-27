@@ -3,6 +3,8 @@
 * ``/sandbox``: the Docker sandbox (``sandbox_config``), for every project.
 * ``/image-gen``: the image model and its output (``image_gen_config``), for every project.
 * ``/prompt-prefix``: the text put before this project's messages (``user_prompt_prefix``).
+* ``/memory``: the user memory, and whether this project uses it (``user_memory``).
+* ``/web-search``: the web search and what answers it (``web_search_config``), for every project.
 
 A connector's OAuth scopes are set with ``/connectors`` (``cli_connectors``).
 With no argument each command shows the current state.
@@ -228,4 +230,153 @@ async def cmd_prompt_prefix(state: REPLState, args: list[str]) -> str:
     state.store.save(state.project)
     state.invalidate_memgpt()
     T.success(_("cli_prompt_prefix_cleared" if clear else "cli_prompt_prefix_set"))
+    return "continue"
+
+
+# ── /memory ──────────────────────────────────────────────────────────────────
+
+_MEMORY_USAGE = "[off | read | write | add <text> | edit <id> <text> | forget <id>]"
+
+
+def _print_memory(state: REPLState, store) -> None:
+    from .cli_commands import catalog_entry, main_agent_model
+    from .user_memory import render_entry
+
+    mode = state.project.user_memory_mode
+    T.console.print(f"[dim]{_escape(_(f'cli_memory_mode_{mode}'))}[/dim]")
+    entries = store.list()
+    if not entries:
+        T.info(_("cli_memory_empty"))
+    for entry in entries:
+        T.console.print(render_entry(entry), markup=False, highlight=False)
+    if entries:
+        usage = store.usage(entries)
+        T.console.print(f"[dim]{_escape(_('cli_memory_usage', used=usage['used_chars'], max=usage['max_chars']))}[/dim]")
+    if mode != "off":
+        model = catalog_entry(main_agent_model(state.project) or "")
+        if model and "memory" not in (model.get("prompt_features") or []):
+            T.warning(_escape(_("cli_memory_feature_off", model=model["id"])))
+
+
+@_registry.register(
+    "/memory", usage=_MEMORY_USAGE, cli_only=True,
+    description="What the agent remembers about you, and whether this project uses it",
+    details="Examples:\n  /memory                          the entries, and what this project may do with them\n"
+            "  /memory read                     this project's agent sees them\n"
+            "  /memory write                    it also records new ones, asking you each time\n"
+            "  /memory off                      this project neither sees nor changes them (the default)\n"
+            "  /memory add I prefer short answers.\n"
+            "  /memory edit 3 I prefer long answers.\n"
+            "  /memory forget 3\n\n"
+            "The entries are shared by every project that is on read or write. The chat's model\n"
+            "needs the memory tools: /features +memory.",
+)
+async def cmd_memory(state: REPLState, args: list[str]) -> str:
+    from .user_memory import AUTHOR_USER, USER_MEMORY_MODES, UserMemoryError, UserMemoryStore
+
+    action, _sep, value = " ".join(args).strip().partition(" ")
+    action, value = action.lower(), value.strip()
+    store = UserMemoryStore(state.store.db_path)
+    try:
+        if not action:
+            _print_memory(state, store)
+            return "continue"
+        if action in USER_MEMORY_MODES and not value:
+            state.project.user_memory_mode = action
+            state.store.save(state.project)
+            state.invalidate_memgpt()
+            _print_memory(state, store)
+            return "continue"
+        if action == "add" and value:
+            entry = store.add(value, author=AUTHOR_USER, source_project=state.project.name)
+            T.success(_("cli_memory_saved", id=entry["id"]))
+        elif action == "edit" and len(value.split(maxsplit=1)) == 2:
+            entry_id, text = value.split(maxsplit=1)
+            entry = store.update(entry_id.lstrip("#"), text)
+            T.success(_("cli_memory_saved", id=entry["id"]))
+        elif action == "forget" and len(value.split()) == 1:
+            entry = store.remove(value.lstrip("#"))
+            T.success(_escape(_("cli_memory_forgotten", id=entry["id"], content=entry["content"])))
+        else:
+            T.error(_escape(f"/memory {_MEMORY_USAGE}"))
+            return "continue"
+    except UserMemoryError as exc:
+        T.error(_escape(str(exc)))
+        return "continue"
+    state.invalidate_memgpt()
+    return "continue"
+
+
+# ── /web-search ──────────────────────────────────────────────────────────────
+
+_WEB_USAGE = "[on | off | engines | model | mcp <url> [<tool>] | mcp-key]"
+#: What the user types, for the provider ids the settings file stores.
+_WEB_PROVIDERS = {"engines": "duckduckgo", "model": "llm_rag"}
+
+
+async def _check_search_server(config: dict) -> None:
+    from .web_search_config import test_mcp
+
+    result = await test_mcp(config["mcp_url"], config["mcp_tool"], config["mcp_api_key"])
+    if result["ok"]:
+        T.success(_("cli_web_search_mcp_ok"))
+    else:
+        T.warning(_escape(result["error"]))
+
+
+@_registry.register(
+    # No `/web_search`: that is the name of the agent's tool.
+    "/web-search", usage=_WEB_USAGE, cli_only=True,
+    description="Turn the agent's web search on or off, and choose what answers it",
+    details="Examples:\n  /web-search                             the current settings\n"
+            "  /web-search off\n"
+            "  /web-search engines                     search engines (the default); when they\n"
+            "                                          fail, the chat's model answers instead\n"
+            "  /web-search model                       always the chat's model, with sources\n"
+            "                                          indexed on this machine\n"
+            "  /web-search mcp http://localhost:8080/mcp web_search\n"
+            "                                          a tool of an MCP server\n"
+            "  /web-search mcp-key                     that server's key, typed without echo\n\n"
+            "Applies to every project. The chat's model needs the web tools: /features +web.",
+)
+async def cmd_web_search(state: REPLState, args: list[str]) -> str:
+    from . import web_search_config as web
+    from .cli_catalog import _WizardCancelled, _prompt_line
+
+    words = " ".join(args).split()
+    action, rest = (words[0].lower(), words[1:]) if words else ("", [])
+    config = web.load_config()
+    if not action:
+        _row("search", _on_off(config["enabled"]))
+        names = {stored: typed for typed, stored in _WEB_PROVIDERS.items()}
+        uses_server = config["provider"] == "mcp" and config["mcp_url"]
+        _row("answers", f"mcp {config['mcp_url']} {config['mcp_tool']}" if uses_server
+             else names.get(config["provider"], "engines"))
+    elif action in ("on", "off") and not rest:
+        web.save_config({**config, "enabled": action == "on"})
+        T.success(_("cli_setting_set", setting="web-search", value=action))
+    elif action in _WEB_PROVIDERS and not rest:
+        web.save_config({**config, "provider": _WEB_PROVIDERS[action]})
+        T.success(_("cli_setting_set", setting="web-search", value=action))
+    elif action == "mcp" and 1 <= len(rest) <= 2 and rest[0].startswith(("http://", "https://")):
+        # A key belongs to the server it was given for.
+        key = config["mcp_api_key"] if rest[0] == config["mcp_url"] else ""
+        config.update(provider="mcp", mcp_url=rest[0], mcp_api_key=key,
+                      mcp_tool=rest[1] if len(rest) == 2 else "web_search")
+        web.save_config(config)
+        T.success(_escape(_("cli_setting_set", setting="web-search", value=f"mcp {rest[0]}")))
+        await _check_search_server(config)
+    elif action == "mcp-key" and not rest:
+        if not config["mcp_url"]:
+            T.error(_escape(_("cli_web_search_no_server")))
+            return "continue"
+        try:
+            config["mcp_api_key"] = _prompt_line(_("cli_web_search_key", url=config["mcp_url"]), secret=True)
+        except _WizardCancelled as exc:
+            T.warning(str(exc))
+            return "continue"
+        web.save_config(config)
+        await _check_search_server(config)
+    else:
+        T.error(_escape(f"/web-search {_WEB_USAGE}"))
     return "continue"

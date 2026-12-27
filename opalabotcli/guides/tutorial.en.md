@@ -145,6 +145,11 @@ memory and checkpoints. A folder holds only one.
 how to run the tests, conventions, the language to answer in. For instructions that hold in
 every project, write `~/.opalabotcli/AGENTS.md`.
 
+**What the agent remembers about you (`/memory`)** — short facts shared between projects. Each
+project decides whether to use them: `/memory read` shows them to its agent, `/memory write` also
+lets it record new ones, asking you each time, and `/memory off` is the default. `/memory` lists
+the entries; `add`, `edit` and `forget` change them. The model needs the `memory` feature.
+
 **Which model a project uses** — it follows the global default until you give it its own with
 `/set-main-model <id>`. There is no built-in model: with none configured anywhere, the agent
 stops and says so. Projects store the model's catalog id, never credentials, so changing an
@@ -766,7 +771,8 @@ Some of them have a topic of their own:
 - **Docker Sandbox (Experimental)** — *What is the Docker sandbox and how does it work?*
 - **Connectors (MCP)** — *How do I connect external services (MCP connectors)?*
 
-The web search runs on the chat's own model.
+The web search asks search engines and, when they fail, the chat's own model. `/web-search`
+turns it on or off, and chooses the engines, the model alone or a tool of an MCP server.
 
 ## asset-store :: How do skills work, and where do I get them?
 

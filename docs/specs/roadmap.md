@@ -33,7 +33,7 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - Linux quick start installs Ollama for the user, with no `zstd` program and no sudo.
 - The quick-start model holds the `catalog` tools: it can add providers and models.
 - `/profile`, `/num-ctx`, `/thinking`, `/features`, `/temperature`.
-- `/sandbox`, `/image-gen`, `/prompt-prefix` and `/connectors scopes`: the settings that
+- `/sandbox`, `/image-gen`, `/prompt-prefix`, `/memory`, `/web-search` and `/connectors scopes`: the settings that
   only had a dialog.
 - A click on a monitor's notification or on the tray opens a terminal window; messages name
   commands instead of the window's controls.
@@ -47,10 +47,9 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 1. **Local model setup for the GUI** (contract §13): `opalabotcli setup local --list --json`
    and `--model <id>`, over the list the quick start already uses (`local_models.py`); and
    the `llama-server` fallback where Ollama cannot be installed.
-2. **Smaller items**: user memory (`user_memory_mode`) and web search on/off have no command; a GitHub Actions workflow that republishes `site/` (today:
+2. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
    `git subtree split --prefix site main -b gh-pages` and a push); decide what to do
-   with `bin/tectonic` (57 MB in git); `api_keys.py` and `web_search_config.py` ignore
-   `OPALABOTCLI_HOME`; the MCP OAuth client metadata URL is still OpalaBot's.
+   with `bin/tectonic` (57 MB in git); the MCP OAuth client metadata URL is still OpalaBot's.
 3. Then start `opalatex_gui`.
 
 ## Working notes

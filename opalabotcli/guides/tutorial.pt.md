@@ -148,6 +148,12 @@ chats, memória e checkpoints. Cada pasta tem um só.
 como rodar os testes, convenções, o idioma das respostas. Para instruções que valem em todos os
 projetos, escreva `~/.opalabotcli/AGENTS.md`.
 
+**O que o agente lembra sobre você (`/memory`)** — fatos curtos compartilhados entre projetos.
+Cada projeto decide se os usa: `/memory read` os mostra ao agente dele, `/memory write` também
+deixa que ele registre novos, perguntando a você a cada vez, e `/memory off` é o padrão.
+`/memory` lista as entradas; `add`, `edit` e `forget` as alteram. O modelo precisa da
+funcionalidade `memory`.
+
 **Qual modelo o projeto usa** — ele segue o padrão global até você dar um próprio a ele com
 `/set-main-model <id>`. Não existe modelo embutido: sem nenhum configurado, o agente para e
 avisa. Os projetos guardam o id do modelo no catálogo, nunca credenciais, então trocar uma
@@ -788,7 +794,9 @@ Algumas têm um tópico próprio:
 - **Sandbox Docker (Experimental)** — *O que é o sandbox Docker e como ele funciona?*
 - **Conectores (MCP)** — *Como conecto serviços externos (conectores MCP)?*
 
-A pesquisa na web roda no próprio modelo do chat.
+A pesquisa na web consulta buscadores e, quando eles falham, o próprio modelo do chat.
+`/web-search` a liga ou desliga, e escolhe os buscadores, só o modelo ou uma ferramenta de um
+servidor MCP.
 
 ## asset-store :: Como funcionam as skills, e onde consigo mais?
 

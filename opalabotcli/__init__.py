@@ -2,7 +2,7 @@
 __version__ = "0.1.0"
 #: The version of docs/specs/gui_cli_contract.md this build implements; a GUI
 #: reads it from ``opalabotcli --version --json`` before it starts a session.
-CONTRACT_VERSION = "0.1"
+CONTRACT_VERSION = "0.2"
 
 import sys
 import os

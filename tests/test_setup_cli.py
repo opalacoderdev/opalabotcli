@@ -141,3 +141,32 @@ def test_usage_errors(capsys):
         with pytest.raises(SystemExit) as stop:
             setup_cli.main(argv)
         assert stop.value.code == 2
+
+
+def test_the_status_names_the_default_model_and_what_it_may_use(ready, capsys):
+    from opalabotcli import CONTRACT_VERSION
+
+    assert setup_cli.main(["status", "--json"]) == 0
+    empty = json.loads(capsys.readouterr().out)
+    assert empty["models"] == 0 and empty["default_model"] is None and empty["contract"] == CONTRACT_VERSION
+    run(capsys, "--model", QWEN)
+    assert setup_cli.main(["status", "--json"]) == 0
+    model = json.loads(capsys.readouterr().out)["default_model"]
+    assert "write" not in model["features"] and model["context_window"] >= model["context_needed"]
+
+
+def test_features_are_added_and_the_others_kept(ready, capsys):
+    _code, events = run(capsys, "--model", QWEN)
+    model_id = events[-1]["model"]
+    before = models_store.get_model(model_id)
+    assert setup_cli.main(["features", "--model", model_id, "--add", "read, write", "--json"]) == 0
+    model = json.loads(capsys.readouterr().out)["model"]
+    after = models_store.get_model(model_id)
+    assert set(after["prompt_features"]) == {*before["prompt_features"], "read", "write"} == set(model["features"])
+    assert after["is_default"] and after["num_ctx"] == before["num_ctx"]
+
+
+@pytest.mark.parametrize("model, add, code", [("nope", "read", "unknown_model"), ("nope", "raed", "unknown_feature")])
+def test_a_feature_that_cannot_be_added_changes_nothing(ready, capsys, model, add, code):
+    assert setup_cli.main(["features", "--model", model, "--add", add, "--json"]) == 1
+    assert json.loads(capsys.readouterr().out)["error"]["code"] == code

@@ -79,6 +79,8 @@ opalabotcli -p "fix the compilation errors in chapter 3"   # one turn, then exit
 git diff | opalabotcli -p -                                  # the prompt from stdin
 opalabotcli acp                                              # serve an ACP client on stdio
 opalabotcli setup local --list                               # local models; --model <id> installs one
+opalabotcli setup status                                     # version, contract and default model
+opalabotcli setup features --model <id> --add read,write     # turn a model's features on
 ```
 
 What `opalabotcli acp` offers a client, and what it does not offer yet, is in

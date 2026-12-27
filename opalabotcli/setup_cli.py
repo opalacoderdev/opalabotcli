@@ -1,6 +1,9 @@
-"""``opalabotcli setup local``: the local model of the quick start, without a menu.
+"""``opalabotcli setup``: the first steps without a menu, for a front-end that shows its own
+(docs/specs/gui_cli_contract.md §13).
 
-For a front-end that shows its own (the GUI's installer; docs/specs/gui_cli_contract.md §13).
+``setup status`` tells what is set up. ``setup features`` gives a model groups of tools.
+
+``setup local`` is the local model of the quick start.
 ``--list`` describes the models, the machine and Ollama; ``--model <id>`` downloads one and
 registers it. Nothing asks: what the quick start would ask about is refused with a ``code``
 that names the option which consents to it, so the front-end can put the question itself.
@@ -165,12 +168,87 @@ def setup_model(name: str, report: _Reporter, *, install_ollama: bool = False,
                 message=f"{entry['id']} is ready" + (" and is the default model." if is_default else "."))
 
 
+def status() -> dict:
+    """What a front-end needs to know before the first chat: is there a model, and what may it use."""
+    from . import CONTRACT_VERSION, __version__, models_store
+
+    models = models_store.load_models()
+    default = models_store.get_model(models_store.get_default_model_id())
+    return {
+        "name": "opalabotcli", "version": __version__, "contract": CONTRACT_VERSION,
+        "models": len(models), "default_model": _model_features(default) if default else None,
+    }
+
+
+def _model_features(model: dict) -> dict:
+    from .config import auto_num_ctx
+    from .prompt_profiles import min_context_tokens, normalize_features
+
+    features = normalize_features(model.get("prompt_features"))
+    window = model.get("num_ctx") or auto_num_ctx(model["id"], allow_network=False)[0]
+    return {"id": model["id"], "features": features, "context_window": int(window) if window else None,
+            # What the profile and the features ask of the window.
+            "context_needed": min_context_tokens(model.get("prompt_profile"), features) or None}
+
+
+def add_features(model_id: str, wanted: list[str]) -> dict:
+    """Give *model_id* the groups in *wanted*, keeping the ones it has; raises SetupError."""
+    from . import models_store
+    from .prompt_profiles import FEATURE_IDS, normalize_features
+
+    unknown = [name for name in wanted if name not in FEATURE_IDS]
+    if unknown or not wanted:
+        raise SetupError("unknown_feature", f"Unknown feature: {', '.join(unknown) or 'none given'}. "
+                                            f"Features: {', '.join(FEATURE_IDS)}.")
+    model = models_store.get_model(model_id)
+    if model is None:
+        raise SetupError("unknown_model", f"No model '{model_id}' in the catalog.")
+    features = normalize_features([*(model.get("prompt_features") or []), *wanted])
+    models_store.add_or_update_model({**model, "prompt_features": features, "previous_id": model_id})
+    return _model_features(models_store.get_model(model_id))
+
+
 def _interrupt(_signum, _frame):
     raise KeyboardInterrupt
 
 
+def _print_model(model: dict) -> None:
+    print(f"{model['id']}: {', '.join(model['features']) or 'no features'}")
+    window, needed = model["context_window"], model["context_needed"]
+    if window and needed and window < needed:
+        print(f"Its context window ({window} tokens) is smaller than these features need ({needed}).")
+
+
+def _print_status(info: dict, as_json: bool) -> int:
+    if as_json:
+        print(json.dumps(info))
+        return 0
+    print(f"opalabotcli {info['version']}, contract {info['contract']}, {info['models']} model(s)")
+    if info["default_model"]:
+        _print_model(info["default_model"])
+    else:
+        print("No default model.")
+    return 0
+
+
+def _run_features(args) -> int:
+    try:
+        model = add_features(args.model, [name.strip() for name in args.add.split(",") if name.strip()])
+    except SetupError as exc:
+        if args.json:
+            print(json.dumps({"error": {"code": exc.code, "message": str(exc)}}))
+        else:
+            print(f"Error: {exc}")
+        return 1
+    if args.json:
+        print(json.dumps({"model": model}))
+    else:
+        _print_model(model)
+    return 0
+
+
 def main(argv: list[str]) -> int:
-    """``opalabotcli setup local --list | --model ID [...] [--json]``."""
+    """``opalabotcli setup status | features | local``."""
     parser = argparse.ArgumentParser(prog="opalabotcli setup", description="Set up opalabotcli without its menus.")
     kinds = parser.add_subparsers(dest="kind", required=True)
     local = kinds.add_parser("local", help="A model that runs on this machine, through Ollama")
@@ -182,7 +260,17 @@ def main(argv: list[str]) -> int:
     local.add_argument("--default", action="store_true",
                        help="With --model: make it the default model even if there is one already")
     local.add_argument("--json", action="store_true", help="Print JSON: one object, or one per line with --model")
+    state = kinds.add_parser("status", help="The version, how many models there are and the default one")
+    state.add_argument("--json", action="store_true", help="Print one JSON object")
+    features = kinds.add_parser("features", help="Give a model more groups of tools, such as read and write")
+    features.add_argument("--model", metavar="ID", required=True, help="The model's id in the catalog")
+    features.add_argument("--add", metavar="NAMES", required=True, help="Comma-separated groups to add")
+    features.add_argument("--json", action="store_true", help="Print one JSON object")
     args = parser.parse_args(argv)
+    if args.kind == "status":
+        return _print_status(status(), args.json)
+    if args.kind == "features":
+        return _run_features(args)
     if args.list and (args.install_ollama or args.ignore_disk or args.default):
         local.error("--install-ollama, --ignore-disk and --default go with --model")
 

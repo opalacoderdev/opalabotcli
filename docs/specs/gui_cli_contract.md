@@ -288,9 +288,10 @@ where to configure one; it never falls back to another model.
   `~/.opalabot`, read-only on the source. Writing a shared home is refused: the
   catalog format will evolve here and must not break OpalaBot desktop.
 - `opalabotcli --version --json`: version and the contract version it
-  implements, `{"name": "opalabotcli", "version": "0.1.0", "contract": "0.1"}`;
-  the GUI checks it at start. This document is contract version 0.1; a change
-  a GUI must know about raises it (`opalabotcli.CONTRACT_VERSION`).
+  implements, `{"name": "opalabotcli", "version": "0.1.0", "contract": "0.2"}`;
+  the GUI checks it at start. This document is contract version 0.2; a change
+  a GUI must know about raises it (`opalabotcli.CONTRACT_VERSION`). 0.2 added
+  `setup status` and `setup features` (§13).
 - The identifiers of OpalaBot can be taken over later, if the experiment is
   adopted.
 
@@ -362,6 +363,15 @@ replaces the preselection, the benchmark gate and the exclusion of LFM below.
 Ollama checks the download's checksums and resumes it, so the data file holds none.
 **Done 2026-12-27:** `opalabotcli setup local` (below). **Not done:** the
 `llama-server` fallback.
+
+`opalabotcli setup status --json` prints one object: `name`, `version`, `contract`,
+`models` (how many the catalog has) and `default_model`, null or `{id, features,
+context_window, context_needed}` (the last two null when unknown).
+`opalabotcli setup features --model <id> --add read,write --json` adds groups of tools
+to a model, keeping the ones it has, and prints `{model: {…}}` in the same shape, or
+`{error: {code, message}}` with `unknown_model` or `unknown_feature` and exit status 1.
+A GUI offers `read` and `write`, off by default, so that the agent reads unsaved text
+and its edits pass through the window.
 
 `opalabotcli setup local --list --json` prints one object and changes nothing:
 `models` (`id`, `label`, `download_gb`, `memory_gb`, `licence`,

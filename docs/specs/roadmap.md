@@ -43,7 +43,8 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
   Sign-ins made under OpalaBot's need that one to stay published on its site.
 - The quick start lets the user pick the local model from a list (contract §13).
 - `opalabotcli setup local --list|--model <id> [--json]`: the same list for the GUI
-  (contract §13).
+  (contract §13). `setup status` and `setup features` tell it what is set up and turn on a
+  model's file tools (contract 0.2).
 - `/guide`, and the guide rewritten for the CLI in both languages, checked against the
   program by `tests/test_tutorial.py` (PROJECT_DESIGN §2.11).
 

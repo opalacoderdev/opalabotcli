@@ -1560,6 +1560,10 @@ def main() -> None:
         from .legacy_import import main as import_main
 
         sys.exit(import_main(sys.argv[2:]))
+    if sys.argv[1:2] == ["setup"]:
+        from .setup_cli import main as setup_main
+
+        sys.exit(setup_main(sys.argv[2:]))
 
     parser = build_parser()
     args = parser.parse_args()

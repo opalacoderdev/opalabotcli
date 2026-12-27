@@ -986,6 +986,12 @@ without a model of its own — runs on it; a project whose own default differs i
 the menu. `opalabot -p` never opens it (a script has nobody to answer); its
 `cli_no_model_configured` error names `/quickstart`.
 
+- **The same local setup without a menu** (`setup_cli.py`, `opalabotcli setup local`): for the
+  GUI, whose format is contract §13. It asks nothing: installing Ollama and downloading to a
+  disk that looks full are refused with a code until `--install-ollama` or `--ignore-disk`
+  consents, and an existing default model is replaced only with `--default`. With `--json`,
+  stdout carries events only (anything a library prints goes to stderr), and SIGTERM unwinds
+  like Ctrl+C, so an interrupted Ollama install leaves no staging folder.
 - **Local Ollama — the user picks the model** (decided 2026-12-25). A second menu lists
   `local_models.json` (read by `local_models.py`): LFM2.5 Thinking 1.2B, Granite 4.0 1B,
   Qwen3.5 2B and Gemma 4 E2B, all with native tool calling per Ollama's `/api/show`. Each

@@ -78,6 +78,7 @@ password field, so the key never goes through the model.
 opalabotcli -p "fix the compilation errors in chapter 3"   # one turn, then exit
 git diff | opalabotcli -p -                                  # the prompt from stdin
 opalabotcli acp                                              # serve an ACP client on stdio
+opalabotcli setup local --list                               # local models; --model <id> installs one
 ```
 
 What `opalabotcli acp` offers a client, and what it does not offer yet, is in

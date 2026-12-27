@@ -42,14 +42,15 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 - The MCP connectors identify themselves with this project's own OAuth client document.
   Sign-ins made under OpalaBot's need that one to stay published on its site.
 - The quick start lets the user pick the local model from a list (contract §13).
+- `opalabotcli setup local --list|--model <id> [--json]`: the same list for the GUI
+  (contract §13).
 - `/guide`, and the guide rewritten for the CLI in both languages, checked against the
   program by `tests/test_tutorial.py` (PROJECT_DESIGN §2.11).
 
 ## Next, in order
 
-1. **Local model setup for the GUI** (contract §13): `opalabotcli setup local --list --json`
-   and `--model <id>`, over the list the quick start already uses (`local_models.py`); and
-   the `llama-server` fallback where Ollama cannot be installed.
+1. **`llama-server` fallback** (contract §13), where Ollama cannot be installed. Put off by
+   the user on 2026-12-27 until the GUI needs it.
 2. Then start `opalatex_gui`.
 
 ## Working notes

@@ -358,7 +358,35 @@ measured candidates with no preselection and no recommendation, the current LFM
 included with its licence restriction stated (PROJECT_DESIGN §2.20.3). This
 replaces the preselection, the benchmark gate and the exclusion of LFM below.
 Ollama checks the download's checksums and resumes it, so the data file holds none.
-**Not done:** `opalabotcli setup local`, and the `llama-server` fallback.
+**Done 2026-12-27:** `opalabotcli setup local` (below). **Not done:** the
+`llama-server` fallback.
+
+`opalabotcli setup local --list --json` prints one object and changes nothing:
+`models` (`id`, `label`, `download_gb`, `memory_gb`, `licence`,
+`restricted_licence`, `thinking`, `images`, `fits_memory`, and `downloaded`, null
+while the server is not answering), `machine` (`memory_gb`, `free_disk_gb`, null
+when unknown) and `ollama` (`installed`, `running`, `version`, `supported`,
+`install_command`, null where `opalabotcli` unpacks Ollama itself). The GUI states a
+restricted licence before it starts the download.
+
+`opalabotcli setup local --model <id> --json` prints one object per line, each with
+an `event`:
+
+| `event` | Fields |
+|---|---|
+| `step` | `step` (`install_ollama`, `start_ollama`, `download`), `message` |
+| `progress` | `step`, `status`, `completed` and `total` (bytes of the current file) and `percent`, null when unknown |
+| `warning` | `code` (`ollama_outdated`), `message` |
+| `done` | `model` (the catalog id), `default`, `message` |
+| `error` | `code`, `message`; nothing was registered |
+
+It never asks. What the quick start would ask about ends in an `error` whose option
+the GUI adds once the user agrees: `ollama_missing` (`--install-ollama`), `low_disk`
+(`--ignore-disk`). The other codes are `unknown_model`, `ollama_install_failed`,
+`ollama_not_running`, `download_failed` and `cancelled`. The model becomes the
+default when there is none; `--default` replaces an existing one. The exit status is
+0, 1 on an error, 130 when cancelled, 2 on wrong usage. The GUI cancels by ending
+the process (SIGTERM); the next run resumes the model's download.
 
 - **Choice, not a fixed model.** The first-run quick start keeps its options
   (local, OpenRouter, OpenCode Go, manual, skip). "Local" opens a short list of

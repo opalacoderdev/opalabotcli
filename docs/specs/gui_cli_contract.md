@@ -148,7 +148,9 @@ them works fully.
 - **Updates sent:** `agent_message_chunk` (answer; the final response adds only
   what the stream did not show; warnings and errors are shown in it, marked),
   `agent_thought_chunk` (reasoning and the engine's notices), `tool_call` /
-  `tool_call_update` (id, kind, status, path locations, result preview).
+  `tool_call_update` (id, tool name, kind, status, path locations, result
+  preview). A plan approval is a permission request of kind `switch_mode`, with
+  the plan as its text.
 - **Not answered over ACP v1:** free-text questions (`ask_question`), secret
   prompts and interactive terminal commands. The tool fails at once with the
   reason, so the model goes on without an answer nobody gave.

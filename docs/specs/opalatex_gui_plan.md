@@ -1,6 +1,6 @@
 # Plan for `opalatex_gui`
 
-Status: **approved by the user, stage 1 done, in `~/lab/opalatex_gui`** (2026-12-27). The GUI's side of
+Status: **approved by the user, stages 1 and 2 done, in `~/lab/opalatex_gui`** (2026-12-27). The GUI's side of
 [gui_cli_contract.md](gui_cli_contract.md), which decides what it is; this file says how to
 get there. Based on reading OpalaBot 0.3.0 at `0c07e77` (2026-12-21). OpalaBot and OpalaTex
 stay unchanged.
@@ -97,7 +97,9 @@ Each ends with something that runs and is tested.
    around each turn; unsaved buffers through `fs/*`.
 4. **Removal.** The built-in agent, its dialogs and dependencies, as in section 3.
 5. **First run.** Find or install `opalabotcli`, check its contract version, and set up a
-   model: `opalabotcli setup local`, or `/connect` in a terminal tab.
+   model: `opalabotcli setup local`, or `/connect` in a terminal tab. The model needs the
+   CLI's `read` and `write` features, off by default: without them the agent has no file
+   tools, so it edits through the shell and never sees an unsaved buffer.
 6. **First usable version.** Open a LaTeX project, edit, compile, see the PDF, ask the agent
    for a change, approve it in the window, review it and undo it.
 

@@ -163,6 +163,15 @@ class AcpEventTranslator:
         if text:
             self._emit(schema.AgentThoughtChunk(session_update="agent_thought_chunk", content=_text(text)))
 
+    def _notice(self, text: str) -> None:
+        """A complete text of the engine, as a thought.
+
+        Each step's prose comes again as a reflection once it is complete, and
+        an intermediate answer as a notice: what the stream showed is not repeated.
+        """
+        if text.strip() not in self.streamed_text:
+            self._thought(text)
+
     def handle(self, payload: dict) -> None:
         event = str(payload.get("event") or "")
         if event == "stream_chunk":
@@ -175,7 +184,9 @@ class AcpEventTranslator:
             # ACP cannot take back text already sent; say what it was instead.
             if str(payload.get("content") or ""):
                 self.message(f"\n\n_{_('cli_retracted_reasoning')}_\n\n")
-        elif event in ("thought", "reflection"):
+        elif event == "reflection":
+            self._notice(str(payload.get("content") or ""))
+        elif event == "thought":
             if not payload.get("auxiliary"):
                 self._thought(str(payload.get("content") or ""))
         elif event == "tool_call":
@@ -194,7 +205,7 @@ class AcpEventTranslator:
                 self.errors.append(message)
                 self.message(f"\n\n> **Error:** {message}\n\n")
         elif event == "info":
-            self._thought(str(payload.get("message") or ""))
+            self._notice(str(payload.get("message") or ""))
         elif event == "token_usage":
             self._token_usage(payload)
         elif event == "task_list":
@@ -225,6 +236,7 @@ class AcpEventTranslator:
             session_update="tool_call",
             tool_call_id=call_id,
             title=f"{name}({summary})" if summary else name,
+            name=name,
             kind=tool_kind(name),
             status="in_progress",
             raw_input=arguments,
@@ -853,14 +865,16 @@ class OpalabotAcpAgent:
             if unknown:
                 raise InputUnavailable(f"Cannot show the choices {unknown} as an ACP permission request.")
             call_id = str(request.get("tool_call_id") or uuid.uuid4().hex)
-            content = None
+            content, asked_kind = None, None
             if request.get("markdown_content"):
+                # Approving a plan leaves plan mode: the client shows it as a plan.
+                asked_kind = "switch_mode"
                 content = [schema.ContentToolCallContent(type="content", content=_text(str(request["markdown_content"])))]
             response = await self._conn.request_permission(
                 session_id=session_id,
                 tool_call=schema.ToolCallUpdate(
                     tool_call_id=call_id, title=str(request.get("prompt") or "").strip() or None,
-                    status="pending", content=content,
+                    status="pending", content=content, kind=asked_kind,
                 ),
                 options=[schema.PermissionOption(option_id=option, name=labels[option][1], kind=labels[option][0])
                          for option in options],

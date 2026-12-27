@@ -131,6 +131,8 @@ def test_the_turn_streams_text_thoughts_and_tool_calls(agent, project_dir, monke
         agent_stdin.print_event("tool_result", {"tool": "read_file", "call_id": "c1",
                                                 "result": "\\documentclass{article}", "is_error": False})
         agent_stdin.print_event("stream_chunk", {"content": "Hello "})
+        agent_stdin.print_event("reflection", {"content": "Hello"})  # shown already
+        agent_stdin.print_event("info", {"message": " and retrying"})
         agent_stdin.print_event("agent_response", {"response": "Hello world"})
 
     _scripted_turn(monkeypatch, script)
@@ -156,9 +158,10 @@ def test_the_turn_streams_text_thoughts_and_tool_calls(agent, project_dir, monke
     assert seen["agent"] == "chat_orchestrator" and seen["chat_id"]
     # The final response adds only what the stream did not show.
     assert client.texts("agent_message_chunk") == "Hello world"
-    assert client.texts("agent_thought_chunk") == "planning"
+    assert client.texts("agent_thought_chunk") == "planning and retrying"
     start = next(u for u in client.updates if u.session_update == "tool_call")
     assert (start.tool_call_id, start.kind, start.status) == ("c1", "read", "in_progress")
+    assert (start.name, start.title) == ("read_file", "read_file(main.tex)")
     assert start.locations[0].path == "main.tex"
     done = next(u for u in client.updates if u.session_update == "tool_call_update")
     assert done.tool_call_id == "c1" and done.status == "completed"
@@ -781,6 +784,26 @@ def test_an_answer_already_streamed_is_not_shown_twice(agent, project_dir, monke
 
     _drive(agent, client, body)
     assert client.texts("agent_message_chunk") == shown
+
+
+def test_a_plan_approval_is_a_change_of_mode_with_the_plan(agent, project_dir, monkeypatch):
+    async def script(data):
+        await agent_stdin.request_user_input("Review:", options=["yes", "no"], markdown_content="# Plan")
+
+    _scripted_turn(monkeypatch, script)
+
+    async def run():
+        client = RecordingClient()
+        conn, server, files = await _connect(agent, client)
+        try:
+            session = await conn.new_session(cwd=str(project_dir), mcp_servers=[])
+            await conn.prompt(session_id=session.session_id, prompt=[schema.TextContentBlock(type="text", text="Go")])
+            return client.permission_requests
+        finally:
+            await _close(conn, server, files)
+
+    [(call, _options)] = asyncio.run(run())
+    assert call.kind == "switch_mode" and call.content[0].content.text == "# Plan"
 
 
 def test_the_task_list_becomes_the_plan(agent, project_dir, monkeypatch):

@@ -289,6 +289,41 @@ def add_imported(items: Iterable[dict]) -> tuple[list[str], list[tuple[str, str]
 
 _SESSION_CONNECTORS: dict[str, Connector] = {}
 
+#: Being connected for a session that is opening. Several sessions may open at
+#: once, and during another one's turn: they are found by id, to be connected,
+#: and never listed, so the running turn keeps its own set.
+_OPENING_CONNECTORS: dict[str, Connector] = {}
+
+
+def _refuse_registered(connectors: list[Connector]) -> None:
+    stored = {connector.id for connector in _read_all()}
+    for connector in connectors:
+        if connector.id in stored:
+            raise ConnectorError(f"The session's MCP server id '{connector.id}' is already a connector here.")
+
+
+class open_session_connectors:
+    """Let `get_connector` find *connectors* while they are connected for a new session."""
+
+    def __init__(self, connectors: Iterable[Connector]):
+        self._connectors = list(connectors)
+
+    def __enter__(self) -> "open_session_connectors":
+        with _LOCK:
+            _refuse_registered(self._connectors)
+            _OPENING_CONNECTORS.update({connector.id: connector for connector in self._connectors})
+        return self
+
+    def __exit__(self, *_exc) -> None:
+        with _LOCK:
+            for connector in self._connectors:
+                _OPENING_CONNECTORS.pop(connector.id, None)
+
+
+def opening_connector_ids() -> set[str]:
+    with _LOCK:
+        return set(_OPENING_CONNECTORS)
+
 
 class use_session_connectors:
     """Make *connectors* visible to `list_connectors` and `get_connector` for a block.
@@ -303,12 +338,7 @@ class use_session_connectors:
 
     def __enter__(self) -> "use_session_connectors":
         with _LOCK:
-            stored = {connector.id for connector in _read_all()}
-            for connector in self._connectors:
-                if connector.id in stored:
-                    raise ConnectorError(
-                        f"The session's MCP server id '{connector.id}' is already a connector here."
-                    )
+            _refuse_registered(self._connectors)
             self._previous = dict(_SESSION_CONNECTORS)
             _SESSION_CONNECTORS.clear()
             _SESSION_CONNECTORS.update({connector.id: connector for connector in self._connectors})
@@ -361,6 +391,10 @@ def get_connector(connector_id: str) -> Connector:
     for connector in list_connectors():
         if connector.id == connector_id:
             return connector
+    with _LOCK:
+        opening = _OPENING_CONNECTORS.get(connector_id)
+    if opening is not None:
+        return opening
     raise ConnectorError(f"No connector with id '{connector_id}'.")
 
 
@@ -513,7 +547,8 @@ def delete_connector(connector_id: str) -> None:
 def save_catalog(connector_id: str, tools: list[dict], instructions: str = "") -> Connector:
     """Record the server's tools and instructions (in memory unless it is registered)."""
     with _LOCK:
-        in_memory = _SESSION_CONNECTORS.get(connector_id) or _PLUGIN_CONNECTORS.get(connector_id)
+        in_memory = (_SESSION_CONNECTORS.get(connector_id) or _PLUGIN_CONNECTORS.get(connector_id)
+                     or _OPENING_CONNECTORS.get(connector_id))
         if in_memory is not None:
             in_memory.tools = list(tools)
             in_memory.instructions = instructions

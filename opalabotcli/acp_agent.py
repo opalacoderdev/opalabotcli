@@ -554,7 +554,7 @@ class OpalabotAcpAgent:
 
         if not connectors:
             return
-        with connector_store.use_session_connectors(connectors):
+        with connector_store.open_session_connectors(connectors):
             for connector in connectors:
                 try:
                     await get_manager().connect(connector.id, interactive=False)
@@ -565,6 +565,7 @@ class OpalabotAcpAgent:
         from .connectors import store as connector_store
 
         taken = {connector.id for connector in connector_store.list_connectors()}
+        taken |= connector_store.opening_connector_ids()
         for session in self._sessions.values():
             taken.update(connector.id for connector in session.connectors)
         return taken

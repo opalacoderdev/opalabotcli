@@ -405,6 +405,51 @@ def test_a_session_mcp_server_serves_its_session_only(agent, project_dir, connec
     assert not (connector_home / "mcp_connectors.json").exists()
 
 
+def test_sessions_opened_at_once_and_during_a_turn_keep_their_servers(
+        agent, project_dir, connector_home, monkeypatch, tmp_path):
+    from opalabotcli.connectors import store
+    from opalabotcli.connectors.manager import get_manager
+
+    script = tmp_path / "window_server.py"
+    script.write_text(_WINDOW_SERVER, encoding="utf-8")
+    seen, running, opened = [], asyncio.Event(), asyncio.Event()
+
+    async def script_turn(data):
+        running.set()
+        while not opened.is_set():
+            seen.append([c.id for c in store.list_connectors()])
+            await asyncio.sleep(0.02)
+        result = await get_manager().call_tool(seen[0][0], "open_file", {"path": "main.tex"})
+        seen.append(str(result))
+
+    _scripted_turn(monkeypatch, script_turn)
+
+    async def run():
+        conn, server, files = await _connect(agent, RecordingClient())
+
+        def new():
+            return asyncio.wait_for(conn.new_session(cwd=str(project_dir), mcp_servers=[
+                schema.McpServerStdio(name="window", command=sys.executable, args=[str(script)], env=[])]), 60)
+        try:
+            first, second = await asyncio.gather(new(), new())
+            assert first.session_id != second.session_id
+            turn = asyncio.ensure_future(conn.prompt(
+                session_id=first.session_id, prompt=[schema.TextContentBlock(type="text", text="go")]))
+            await asyncio.wait_for(running.wait(), 60)
+            await new()
+            opened.set()
+            await asyncio.wait_for(turn, 60)
+        finally:
+            await get_manager().shutdown()
+            await _close(conn, server, files)
+
+    asyncio.run(run())
+    *lists, result = seen
+    assert "opened main.tex" in result
+    assert {tuple(ids) for ids in lists} == {(lists[0][0],)}
+    assert store.list_connectors() == [] and store.opening_connector_ids() == set()
+
+
 def test_a_session_mcp_server_that_does_not_start_fails_the_session(agent, project_dir, connector_home, tmp_path):
     async def run():
         conn, server, files = await _connect(agent, RecordingClient())

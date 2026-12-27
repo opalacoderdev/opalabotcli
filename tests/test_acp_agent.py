@@ -10,6 +10,7 @@ command and checks that nothing but protocol messages reaches its stdout.
 import asyncio
 import base64
 import os
+import sqlite3
 import sys
 
 import acp
@@ -61,7 +62,7 @@ async def _connect(agent, client):
     client_in, agent_out = _pipe_files()
     agent_writer, agent_reader = await open_protocol_streams(agent_in, agent_out, limit=2**20)
     client_writer, client_reader = await open_protocol_streams(client_in, client_out, limit=2**20)
-    server = asyncio.ensure_future(acp.run_agent(agent, agent_writer, agent_reader))
+    server = asyncio.ensure_future(acp.run_agent(agent, agent_writer, agent_reader, use_unstable_protocol=True))
     conn = acp.connect_to_agent(client, client_writer, client_reader)
     await conn.initialize(protocol_version=1)
     return conn, server, (agent_in, agent_out, client_in, client_out)
@@ -994,3 +995,98 @@ def test_files_the_editor_does_not_answer_for_stay_on_the_disk(agent, project_di
     _files_session(agent, project_dir, client, schema.ClientCapabilities())
     assert "saved" in results[0]
     assert client.reads == []
+
+
+# ─── Renaming and deleting ───────────────────────────────────────────────────
+
+def _with_connection(agent, scenario):
+    async def run():
+        client = RecordingClient()
+        conn, server, files = await _connect(agent, client)
+        try:
+            return await scenario(conn, client)
+        finally:
+            await _close(conn, server, files)
+
+    return asyncio.run(run())
+
+
+def test_a_session_is_renamed_and_keeps_the_name(agent, project_dir):
+    async def scenario(conn, client):
+        session = (await conn.new_session(cwd=str(project_dir), mcp_servers=[])).session_id
+        answer = await conn.set_session_title(session_id=session, title="  Chapter\n two ")
+        assert answer.title == "Chapter two"
+        with pytest.raises(acp.RequestError):
+            await conn.set_session_title(session_id=session, title="  ")
+        with pytest.raises(acp.RequestError):
+            await conn.set_session_title(session_id="nowhere", title="x")
+        listing = await conn.list_sessions(cwd=str(project_dir))
+        assert [item.title for item in listing.sessions] == ["Chapter two"]
+        store = agent._store()
+        assert not store.is_auto_title_pending(store.find_by_path(str(project_dir)), session)
+        await asyncio.sleep(0.05)
+        assert "Chapter two" in [getattr(update, "title", None) for update in client.updates]
+
+    _with_connection(agent, scenario)
+
+
+@pytest.fixture
+def cleared(monkeypatch):
+    """The archive of each deleted chat, noted instead of opened: it is in the data folder."""
+    calls = []
+    monkeypatch.setattr("opalabotcli.chat_ops.clear_archival_chat", lambda project, chat: calls.append((project, chat)))
+    return calls
+
+
+def test_a_session_is_deleted_open_or_not_and_only_that_one(agent, project_dir, cleared):
+    async def scenario(conn, client):
+        first, second, kept = [
+            (await conn.new_session(cwd=str(project_dir), mcp_servers=[])).session_id for _ in range(3)]
+        store = agent._store()
+        project = store.find_by_path(str(project_dir))
+        store.append_message(store.load(project, chat_id=first), "user", "hello")
+        agent._sessions.pop(second)  # as after a restart
+        await conn.delete_session(session_id=first)
+        await conn.delete_session(session_id=second)
+        await conn.delete_session(session_id=second)  # already gone
+        listing = await conn.list_sessions(cwd=str(project_dir))
+        assert [item.session_id for item in listing.sessions] == [kept]
+        with pytest.raises(acp.RequestError):
+            await conn.load_session(cwd=str(project_dir), session_id=first, mcp_servers=[])
+        with sqlite3.connect(agent._db_path) as database:
+            assert database.execute("SELECT COUNT(*) FROM project_history").fetchone() == (0,)
+        assert cleared == [(project, first), (project, second)]
+
+    _with_connection(agent, scenario)
+
+
+def test_a_session_in_use_is_not_deleted(agent, project_dir, monkeypatch, cleared):
+    from opalabotcli.monitors.store import MonitorStore
+
+    started, go_on = asyncio.Event(), asyncio.Event()
+
+    async def script(_data):
+        started.set()
+        await go_on.wait()
+
+    _scripted_turn(monkeypatch, script)
+
+    async def scenario(conn, client):
+        session = (await conn.new_session(cwd=str(project_dir), mcp_servers=[])).session_id
+        turn = asyncio.ensure_future(conn.prompt(
+            session_id=session, prompt=[schema.TextContentBlock(type="text", text="hi")]))
+        await started.wait()
+        with pytest.raises(acp.RequestError):
+            await conn.delete_session(session_id=session)
+        go_on.set()
+        await turn
+        # and a turn of another process
+        project = agent._store().find_by_path(str(project_dir))
+        MonitorStore().acquire_lease(project, session, os.getppid(), "turn")
+        with pytest.raises(acp.RequestError):
+            await conn.delete_session(session_id=session)
+        assert agent._store().has_chat(project, session)
+        MonitorStore().release_lease(project, session, os.getppid())
+        await conn.delete_session(session_id=session)
+
+    _with_connection(agent, scenario)

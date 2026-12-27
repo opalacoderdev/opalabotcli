@@ -500,7 +500,11 @@ class OpalabotAcpAgent:
                 load_session=True,
                 prompt_capabilities=schema.PromptCapabilities(image=True, audio=False, embedded_context=True),
                 mcp_capabilities=schema.McpCapabilities(http=True, sse=False),
-                session_capabilities=schema.SessionCapabilities(list=schema.SessionListCapabilities()),
+                session_capabilities=schema.SessionCapabilities(
+                    list=schema.SessionListCapabilities(),
+                    delete=schema.SessionDeleteCapabilities(),
+                    title=schema.SessionTitleCapabilities(),
+                ),
             ),
             agent_info=schema.Implementation(name="opalabotcli", title="OpalaBot CLI", version=__version__),
             auth_methods=[],
@@ -735,6 +739,41 @@ class OpalabotAcpAgent:
                 ))
         return schema.ListSessionsResponse(sessions=sessions)
 
+    async def set_session_title(self, session_id: str, title: str, **_kwargs):
+        """`session/set_title`, for a session open here or not. The automatic title no longer comes."""
+        store = self._store()
+        project_name = store.project_of_chat(session_id)
+        if project_name is None:
+            raise _error("invalid_params", f"Unknown session '{session_id}'.")
+        name = " ".join((title or "").split())
+        if not name:
+            raise _error("invalid_params", "The title is empty.")
+        store.rename_chat(project_name, session_id, name)
+        self._publish_after_response()
+        return schema.SetSessionTitleResponse(title=name)
+
+    async def delete_session(self, session_id: str, **_kwargs):
+        """`session/delete`, for good. A session that is already gone is a success, as ACP asks."""
+        from .chat_ops import ChatInUseError, delete_chat
+
+        if self._running is not None and self._running[0] == session_id:
+            raise _error("invalid_request", "This session is running a turn: wait for it, or cancel it.")
+        store = self._store()
+        project_name = store.project_of_chat(session_id)
+        # Closed first, so that no turn starts in it meanwhile.
+        session = self._sessions.pop(session_id, None)
+        if project_name is not None:
+            project_path = session.project_path if session else store.load(project_name).project_path
+            try:
+                await asyncio.to_thread(delete_chat, project_name, project_path, store, session_id)
+            except Exception as exc:
+                if session is not None:
+                    self._sessions[session_id] = session
+                if isinstance(exc, ChatInUseError):
+                    raise _error("invalid_request", str(exc)) from exc
+                raise
+        return schema.DeleteSessionResponse()
+
     # ── a turn ──────────────────────────────────────────────────────────────
 
     async def prompt(self, session_id: str, prompt: list, **_kwargs):
@@ -932,7 +971,8 @@ async def serve(db_path: str | None = None) -> None:
 
     protocol_in, protocol_out = isolate_protocol_channel()
     writer, reader = await open_protocol_streams(protocol_in, protocol_out, limit=DEFAULT_STDIO_BUFFER_LIMIT_BYTES)
-    await acp.run_agent(OpalabotAcpAgent(db_path), writer, reader)
+    # `session/set_title` is still a draft of the protocol, and the SDK serves it only so.
+    await acp.run_agent(OpalabotAcpAgent(db_path), writer, reader, use_unstable_protocol=True)
 
 
 def main(argv: list[str]) -> int:

@@ -8,6 +8,7 @@ instead of being reimplemented per entry point.
 """
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from .archival import clear_archival_chat
@@ -42,3 +43,28 @@ def clear_chat(project: Any, store: Any, chat_id: str) -> Any:
     ))
 
     return store.load(project.name, chat_id=chat_id)
+
+
+class ChatInUseError(RuntimeError):
+    """The chat runs a turn, or is being compacted, in another process."""
+
+
+def delete_chat(project_name: str, project_path: str, store: Any, chat_id: str) -> None:
+    """Remove one chat and everything derived from it, for good.
+
+    The chat is held as a turn holds it, so that a turn of another process does
+    not go on writing to a conversation that is gone. The caller refuses a turn
+    of its own process: that one already holds the chat. A monitor that wakes
+    the chat stays; its next wake-up fails saying that the chat no longer exists.
+    """
+    from .monitors.store import MonitorStore
+
+    leases = MonitorStore()
+    if leases.acquire_lease(project_name, chat_id, os.getpid(), "delete"):
+        raise ChatInUseError("Another opalabotcli process is using this chat. Wait for it to finish, then delete it.")
+    try:
+        store.delete_chat(project_name, chat_id)
+        clear_archival_chat(project_name, chat_id)
+        reset_context_usage(context_scope_key(project_path or "", chat_id))
+    finally:
+        leases.release_lease(project_name, chat_id, os.getpid())

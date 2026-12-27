@@ -126,10 +126,18 @@ them works fully.
 `opalabotcli/acp_agent.py`, over the same engine as the REPL (`agent_stdin.handle_run`).
 
 - **Offered:** `initialize` (`loadSession`, `promptCapabilities.image` and
-  `embeddedContext`, `mcpCapabilities.http`, `sessionCapabilities.list`),
+  `embeddedContext`, `mcpCapabilities.http`, `sessionCapabilities.list`, `delete` and `title`),
   `session/new`, `session/load` (replays the chat's user and assistant
   messages), `session/list` (needs `cwd`), `session/prompt`, `session/cancel`,
   and `session/request_permission` for tool permissions and plan approvals.
+- **Renaming and deleting:** `session/set_title` (a draft of ACP) and
+  `session/delete` take a session of any project, open or not. The answer to a
+  rename has the title as stored, on one line, and the automatic title no longer
+  comes. A deletion is final and takes the messages, the working memory and the
+  archive of the chat with it, never a file of the project. It is refused while
+  the chat runs a turn, here or in another process. A session already gone is a
+  success. A monitor that wakes a deleted chat stays, and its next wake-up
+  fails saying so.
 - **Session = chat.** `cwd` selects the project registered for that folder; a
   folder holding `.opalabotcli/` is imported, any other one gets a new project
   (as `opalabotcli --here`), with the catalog's default model. The session id is

@@ -7,7 +7,7 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 ## Context
 
 - This repository is an experiment: OpalaBot's agent extracted as a command-line tool,
-  later driven by a separate GUI (`opalatex_gui`, not started) over ACP and MCP.
+  later driven by a separate GUI (`opalatex_gui`, see *Next*) over ACP and MCP.
 - **The existing repositories are off limits.** Do not change OpalaTex
   (`~/lab/OpalaTex`) or OpalaBot (`~/lab/opalabot`, the Windows copy) for this work,
   and never write to OpalaBot's data folder `~/.opalabot` (`opalabotcli import` only
@@ -51,7 +51,8 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 
 1. **`llama-server` fallback** (contract §13), where Ollama cannot be installed. Put off by
    the user on 2026-12-27 until the GUI needs it.
-2. Then start `opalatex_gui`.
+2. `opalatex_gui`, by the stages of [opalatex_gui_plan.md](opalatex_gui_plan.md), in
+   `~/lab/opalatex_gui` (local only for now).
 
 ## Working notes
 

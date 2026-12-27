@@ -1,7 +1,7 @@
 {
-  "client_id": "https://opalacoderdev.github.io/opalabot/oauth/client-metadata.json",
-  "client_name": "OpalaBot",
-  "client_uri": "https://github.com/opalacoderdev/opalabot",
+  "client_id": "https://opalacoderdev.github.io/opalabotcli/oauth/client-metadata.json",
+  "client_name": "OpalaBot CLI",
+  "client_uri": "https://github.com/opalacoderdev/opalabotcli",
   "redirect_uris": [
     "http://127.0.0.1:47821/oauth/callback",
     "http://127.0.0.1:47822/oauth/callback",

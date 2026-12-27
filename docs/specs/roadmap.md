@@ -48,8 +48,10 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 1. **Local model setup for the GUI** (contract §13): `opalabotcli setup local --list --json`
    and `--model <id>`, over the list the quick start already uses (`local_models.py`); and
    the `llama-server` fallback where Ollama cannot be installed.
-2. **Smaller item**: the MCP OAuth client metadata URL is still OpalaBot's. This project's
-   own document has to be on the published site before the code can name it.
+2. **Smaller item**: `connectors/oauth.py` still names OpalaBot's OAuth client document.
+   This project's own is published from `site/oauth/client-metadata.json`; point
+   `CLIENT_METADATA_URL`, `CLIENT_NAME` and `CLIENT_URI` at it, and make
+   `test_published_client_metadata_matches_the_code` compare the two whole again.
 3. Then start `opalatex_gui`.
 
 ## Working notes

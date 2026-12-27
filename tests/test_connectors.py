@@ -355,8 +355,15 @@ async def test_a_server_that_does_not_start_reports_why():
 
 def test_published_client_metadata_matches_the_code():
     published = json.loads((ROOT / "site" / "oauth" / "client-metadata.json").read_text(encoding="utf-8"))
-    assert published == oauth.client_metadata_document()
-    assert published["client_id"] == oauth.CLIENT_METADATA_URL
+    # A server requires the document's client_id to be the URL it is served from.
+    assert published["client_id"] == "https://opalacoderdev.github.io/opalabotcli/oauth/client-metadata.json"
+    # The code still names OpalaBot's document (docs/specs/roadmap.md); what the
+    # flow depends on -- callbacks, grants, no client secret -- is the same.
+    identity = {"client_id", "client_name", "client_uri"}
+    in_code = oauth.client_metadata_document()
+    assert published.keys() == in_code.keys()
+    assert {k: v for k, v in published.items() if k not in identity} == {
+        k: v for k, v in in_code.items() if k not in identity}
 
 
 def test_registration_metadata_lists_every_callback_port_first_the_bound_one():

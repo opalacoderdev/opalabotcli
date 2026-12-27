@@ -39,6 +39,8 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
   commands instead of the window's controls.
 - README and site. `.github/workflows/site.yml` publishes `site/` to `gh-pages` when it
   changes on `main`.
+- The MCP connectors identify themselves with this project's own OAuth client document.
+  Sign-ins made under OpalaBot's need that one to stay published on its site.
 - The quick start lets the user pick the local model from a list (contract §13).
 - `/guide`, and the guide rewritten for the CLI in both languages, checked against the
   program by `tests/test_tutorial.py` (PROJECT_DESIGN §2.11).
@@ -48,11 +50,7 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 1. **Local model setup for the GUI** (contract §13): `opalabotcli setup local --list --json`
    and `--model <id>`, over the list the quick start already uses (`local_models.py`); and
    the `llama-server` fallback where Ollama cannot be installed.
-2. **Smaller item**: `connectors/oauth.py` still names OpalaBot's OAuth client document.
-   This project's own is published from `site/oauth/client-metadata.json`; point
-   `CLIENT_METADATA_URL`, `CLIENT_NAME` and `CLIENT_URI` at it, and make
-   `test_published_client_metadata_matches_the_code` compare the two whole again.
-3. Then start `opalatex_gui`.
+2. Then start `opalatex_gui`.
 
 ## Working notes
 

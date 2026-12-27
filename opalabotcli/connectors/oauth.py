@@ -41,13 +41,15 @@ from .credentials import FileTokenStorage
 from .store import Connector
 
 #: The client metadata document published from ``site/oauth/client-metadata.json``.
-CLIENT_METADATA_URL = "https://opalacoderdev.github.io/opalabot/oauth/client-metadata.json"
+#: A sign-in keeps the identity it was made with (`FileTokenStorage.get_client_info`),
+#: so one made under OpalaBot's document still refreshes under that one.
+CLIENT_METADATA_URL = "https://opalacoderdev.github.io/opalabotcli/oauth/client-metadata.json"
 #: Overrides `CLIENT_METADATA_URL`; an empty value disables CIMD (dynamic
 #: registration only), for a fork that does not publish the document.
 CLIENT_METADATA_URL_ENV = "OPALABOTCLI_MCP_CLIENT_METADATA_URL"
 
-CLIENT_NAME = "OpalaBot"
-CLIENT_URI = "https://github.com/opalacoderdev/opalabot"
+CLIENT_NAME = "OpalaBot CLI"
+CLIENT_URI = "https://github.com/opalacoderdev/opalabotcli"
 LOOPBACK_PORTS = (47821, 47822, 47823)
 CALLBACK_PATH = "/oauth/callback"
 

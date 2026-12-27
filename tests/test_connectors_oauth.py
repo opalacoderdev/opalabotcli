@@ -313,6 +313,53 @@ async def test_a_restart_refreshes_at_the_discovered_token_endpoint(x_like_serve
 
 
 @pytest.mark.asyncio
+async def test_a_sign_in_made_under_opalabots_identity_still_refreshes(protected_server, monkeypatch):
+    """Changing the client document asks nobody to sign in again; new sign-ins use the new one."""
+    from mcp.client.auth import oauth2
+    from mcp.shared.auth import OAuthClientInformationFull
+
+    old = "https://opalacoderdev.github.io/opalabot/oauth/client-metadata.json"
+    url, provider = protected_server
+    for client_id in (old, oauth.CLIENT_METADATA_URL):
+        # What a server that supports client documents knows after fetching them.
+        provider.clients[client_id] = OAuthClientInformationFull(
+            client_id=client_id,
+            redirect_uris=[oauth.redirect_uri(p) for p in oauth.LOOPBACK_PORTS],
+            grant_types=["authorization_code", "refresh_token"],
+            response_types=["code"],
+            token_endpoint_auth_method="none",
+        )
+    # The test server does not advertise that support.
+    monkeypatch.setattr(oauth2, "should_use_client_metadata_url", lambda metadata, url: bool(url))
+    opened = []
+    monkeypatch.setattr(oauth, "open_in_browser", _consenting_browser(opened))
+    store.create_connector({"id": "old", "name": "Old", "url": url, "auth": "oauth"})
+    manager = get_manager()
+
+    def identity():
+        with open(credentials.credentials_path("old"), encoding="utf-8") as handle:
+            return json.load(handle)["client_info"]["client_id"]
+
+    monkeypatch.setenv(oauth.CLIENT_METADATA_URL_ENV, old)
+    await manager.connect("old", interactive=True)
+    assert identity() == old
+    await manager.shutdown()
+
+    monkeypatch.delenv(oauth.CLIENT_METADATA_URL_ENV)
+    provider.expire_all_access_tokens()
+    _expire_stored_token("old")
+    result = await manager.call_tool("old", "whoami", {})
+    assert result.content == ["authorized caller"]
+    assert provider.refreshes == 1 and provider.authorizations == 1 and len(opened) == 1
+    assert identity() == old
+
+    await manager.disconnect("old", forget_credentials=True)
+    await manager.connect("old", interactive=True)
+    assert identity() == oauth.CLIENT_METADATA_URL
+    await manager.shutdown()
+
+
+@pytest.mark.asyncio
 async def test_a_pre_registered_client_signs_in_with_narrow_scopes(protected_server, monkeypatch):
     """A server that offers no registration: the user's own public client, PKCE, chosen scopes."""
     from mcp.shared.auth import OAuthClientInformationFull

@@ -1,9 +1,14 @@
 # Plan for `opalatex_gui`
 
-Status: **approved by the user, stages 1 to 5 done, in `~/lab/opalatex_gui`** (2026-12-27). The GUI's side of
+Status: **approved by the user, all six stages done, now in the user's manual tests, in `~/lab/opalatex_gui`** (2026-12-27). The GUI's side of
 [gui_cli_contract.md](gui_cli_contract.md), which decides what it is; this file says how to
 get there. Based on reading OpalaBot 0.3.0 at `0c07e77` (2026-12-21). OpalaBot and OpalaTex
 stay unchanged.
+
+**It is a temporary project** (user, 2026-12-27). If the experiment works well enough, after
+many manual tests by the user, it takes the place of OpalaTex. So the name `opalatex_gui` is
+not meant to last: no site, installers or public repository are made under it unless the user
+asks, and what makes manual testing easy comes first.
 
 ## 1. Approach
 

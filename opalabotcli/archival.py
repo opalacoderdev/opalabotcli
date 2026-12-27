@@ -111,6 +111,12 @@ def _get_embedding_function():
 
     return _embedding_function
 
+def _archive_dir() -> Path:
+    from .config import get_opalabot_home
+
+    return Path(get_opalabot_home()) / "chroma"
+
+
 def _get_chroma_client():
     global _chroma_client
     if _chroma_client is None:
@@ -119,11 +125,7 @@ def _get_chroma_client():
         except ImportError:
             raise ImportError("Please install chromadb: pip install chromadb")
             
-        from .config import get_opalabot_home
-        
-        # O banco será salvo no mesmo diretório global do projects.db
-        # ex: ~/.opalabotcli/chroma
-        db_path = Path(get_opalabot_home()) / "chroma"
+        db_path = _archive_dir()
         db_path.mkdir(parents=True, exist_ok=True)
         
         _chroma_client = chromadb.PersistentClient(path=str(db_path))

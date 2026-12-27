@@ -1,3 +1,4 @@
+import os
 import urllib.error
 
 import pytest
@@ -120,3 +121,25 @@ def _isolated_monitors(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(service, "spawn_detached", _record_spawn)
     monkeypatch.setattr(service, "daemon_running", lambda: False)
     return spawned
+
+
+@pytest.fixture(scope="session")
+def _archive_home(tmp_path_factory):
+    return tmp_path_factory.mktemp("archive-home")
+
+
+@pytest.fixture(autouse=True)
+def _isolated_archive(monkeypatch, _archive_home):
+    """Keep the archival memory of every test out of the real data folder.
+
+    `ProjectStore.append_message` archives each message in `<opalabotcli
+    home>/chroma`, in a collection named after the project, so the tests' own
+    messages went into the developer's archive. A test that sets
+    OPALABOTCLI_HOME still gets that folder.
+    """
+    from pathlib import Path
+
+    from opalabotcli import archival
+
+    monkeypatch.setattr(
+        archival, "_archive_dir", lambda: Path(os.environ.get("OPALABOTCLI_HOME") or _archive_home) / "chroma")

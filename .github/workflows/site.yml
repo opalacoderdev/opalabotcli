@@ -1,0 +1,38 @@
+# Publishes site/ to GitHub Pages, which serves the gh-pages branch.
+name: Publish the site
+
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", ".github/workflows/site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: site
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0 # subtree split walks the whole history
+
+      # Not forced: gh-pages holds only what site/ had on main, so this always
+      # fast-forwards. A refusal means someone committed to gh-pages directly.
+      - name: Push site/ to gh-pages
+        run: |
+          commit="$(git subtree split --prefix site HEAD)"
+          git push origin "$commit:refs/heads/gh-pages"
+
+      # A push made with the workflow's own token may not start a Pages build.
+      - name: Ask Pages to build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/${{ github.repository }}/pages/builds"

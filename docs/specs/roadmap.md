@@ -37,7 +37,8 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
   only had a dialog.
 - A click on a monitor's notification or on the tray opens a terminal window; messages name
   commands instead of the window's controls.
-- README and site.
+- README and site. `.github/workflows/site.yml` publishes `site/` to `gh-pages` when it
+  changes on `main`.
 - The quick start lets the user pick the local model from a list (contract §13).
 - `/guide`, and the guide rewritten for the CLI in both languages, checked against the
   program by `tests/test_tutorial.py` (PROJECT_DESIGN §2.11).
@@ -47,13 +48,13 @@ session. Read [PROJECT_DESIGN.md](../../PROJECT_DESIGN.md) §0 and
 1. **Local model setup for the GUI** (contract §13): `opalabotcli setup local --list --json`
    and `--model <id>`, over the list the quick start already uses (`local_models.py`); and
    the `llama-server` fallback where Ollama cannot be installed.
-2. **Smaller items**: a GitHub Actions workflow that republishes `site/` (today:
-   `git subtree split --prefix site main -b gh-pages` and a push); decide what to do
-   with `bin/tectonic` (57 MB in git); the MCP OAuth client metadata URL is still OpalaBot's.
+2. **Smaller item**: the MCP OAuth client metadata URL is still OpalaBot's. This project's
+   own document has to be on the published site before the code can name it.
 3. Then start `opalatex_gui`.
 
 ## Working notes
 
+- `bin/tectonic` (57 MB) left the tree with stage A; only the history still holds it.
 - Tests: `.venv/bin/python -m pytest -q -n 8 --timeout=180`. Five failures predate the
   extraction and are not regressions: `test_mcp_plugins.py::test_gmail_server_pure_helpers`,
   `test_mcp_plugins.py::test_shipped_zips_match_their_sources`,

@@ -257,3 +257,17 @@ def test_a_running_server_is_left_alone(monkeypatch):
     monkeypatch.setattr(ollama_manager, "ollama_server_version", lambda timeout=1.0: "0.40.25")
     monkeypatch.setattr(ollama_manager, "ensure_ollama_running", lambda: pytest.fail("already running"))
     asyncio.run(agent_stdin._start_local_ollama_for(_agent("ollama_chat/qwen3:1.7b")))
+
+
+def test_a_started_server_is_named_in_the_file_its_caller_asked_for(monkeypatch, tmp_path):
+    pid_file = tmp_path / "ollama.pid"
+    answers = iter([None, "0.40.25", "0.40.25"])
+    monkeypatch.setattr(ollama_manager, "ollama_server_version", lambda timeout=1.0: next(answers))
+    monkeypatch.setattr(ollama_manager, "find_ollama_executable", lambda: "/bin/ollama")
+    monkeypatch.setattr(ollama_manager.subprocess, "Popen", lambda *a, **k: type("P", (), {"pid": 4242})())
+    monkeypatch.setenv("OPALABOTCLI_OLLAMA_PID_FILE", str(pid_file))
+    assert ollama_manager.ensure_ollama_running()
+    assert pid_file.read_text() == "4242\n"
+    pid_file.unlink()
+    assert ollama_manager.ensure_ollama_running()  # it was already running: not this caller's
+    assert not pid_file.exists()

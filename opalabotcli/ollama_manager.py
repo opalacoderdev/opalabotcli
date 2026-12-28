@@ -3,6 +3,7 @@ import os
 import shutil
 import subprocess
 import json
+import logging
 import tarfile
 import tempfile
 import threading
@@ -10,7 +11,10 @@ import time
 import urllib.request
 import platform
 import re
+from .atomic_file import write_text_atomic
 from .subprocess_utils import utf8_text_kwargs
+
+logger = logging.getLogger(__name__)
 
 #: The local Ollama server every helper here talks to.
 OLLAMA_LOCAL_URL = "http://127.0.0.1:11434"
@@ -271,6 +275,11 @@ def ollama_server_version(timeout=1.0):
         return None
 
 
+#: Set by a program that runs this one and wants to end the server with itself (a window):
+#: the file where the process id of a server started here is written.
+PID_FILE_VARIABLE = "OPALABOTCLI_OLLAMA_PID_FILE"
+
+
 def ensure_ollama_running(timeout=30.0, poll_interval=0.5):
     """Make sure the local Ollama server answers; start `ollama serve` if it does not.
 
@@ -278,6 +287,8 @@ def ensure_ollama_running(timeout=30.0, poll_interval=0.5):
     Windows tray app, the Linux systemd service), but a macOS install or a stopped
     service leaves it down. The server is started detached, because it is a
     machine-wide service other programs use too, not a child of this session.
+    `PID_FILE_VARIABLE` tells whoever wants to end it which one was started here;
+    a server that already answered is never written there.
     """
     if ollama_server_version() is not None:
         return True
@@ -290,9 +301,15 @@ def ensure_ollama_running(timeout=30.0, poll_interval=0.5):
     else:
         kwargs["start_new_session"] = True
     try:
-        subprocess.Popen([executable, "serve"], **kwargs)
+        server = subprocess.Popen([executable, "serve"], **kwargs)
     except OSError:
         return False
+    pid_file = os.environ.get(PID_FILE_VARIABLE)
+    if pid_file:
+        try:
+            write_text_atomic(pid_file, f"{server.pid}\n")
+        except OSError as exc:
+            logger.warning("The Ollama server's process id could not be written to %s: %s", pid_file, exc)
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if ollama_server_version() is not None:

@@ -408,6 +408,11 @@ default when there is none; `--default` replaces an existing one. The exit statu
 0, 1 on an error, 130 when cancelled, 2 on wrong usage. The GUI cancels by ending
 the process (SIGTERM); the next run resumes the model's download.
 
+**Ollama's life.** The CLI starts `ollama serve` detached, since other programs may use it, and
+starts it again before a turn that needs it. A window that wants it to end with itself sets
+`OPALABOTCLI_OLLAMA_PID_FILE` for the CLI: the process id of a server the CLI starts is written
+there, and only then. A server that was already running is never named.
+
 - **Choice, not a fixed model.** The first-run quick start keeps its options
   (local, OpenRouter, OpenCode Go, manual, skip). "Local" opens a short list of
   models, with the one that fits the machine preselected from RAM, GPU and free

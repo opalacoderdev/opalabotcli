@@ -1024,7 +1024,9 @@ the menu. `opalabot -p` never opens it (a script has nobody to answer); its
   checks the installers' fixed locations (`%LOCALAPPDATA%\Programs\Ollama\ollama.exe`,
   the macOS app bundle, `/usr/local/bin`, `/usr/bin`, then `<data folder>/ollama/bin`);
   `check_ollama_status` and the background pull use it too. `ensure_ollama_running`
-  starts a detached `ollama serve` only when the server does not answer. The model is
+  starts a detached `ollama serve` only when the server does not answer. A window
+  that wants to end it on close names a file in `OPALABOTCLI_OLLAMA_PID_FILE`, which gets the
+  process id of a server started here. The model is
   pulled through the server's streaming `/api/pull` (`ollama_manager.pull_model`) with a
   progress bar, in the caller's thread so Ctrl+C stops it; Ollama's own error is reported.
   Only a model that was pulled is registered: under the existing `ollama-local` connection

@@ -10,8 +10,17 @@ import yaml
 import pathlib
 from dotenv import load_dotenv
 
-# Load local .env
-load_dotenv()
+# Load local .env. python-dotenv looks for it in every folder above this file, so an
+# installed copy can meet one in the user's home that confinement (a strict snap)
+# does not let it read. That file is optional; the program still has to start.
+try:
+    load_dotenv()
+except PermissionError as error:
+    print(f"Warning: '{error.filename}' cannot be read, so its variables are not used: "
+          f"{error.strerror}.", file=sys.stderr)
+    # litellm makes the same search when it is imported, and this is its switch for it.
+    # It changes nothing else, and is not touched when the file can be read.
+    os.environ.setdefault("LITELLM_MODE", "PRODUCTION")
 
 # Suppress the non-fatal LiteLLM logging worker warning (coroutine never awaited)
 # which frequently occurs in asynchronous contexts on newer Python versions.
